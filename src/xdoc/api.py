@@ -42,6 +42,24 @@ def file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _page_is_blank(page) -> bool:
+    """这一页是不是什么都没有（纯白）。
+
+    纯白页没必要光栅化 + OCR：200dpi 渲染一张 A4 再送进模型，
+    实测一个空白页要 3.4 秒，而结果必然是空的——纯浪费。
+    """
+    try:
+        if page.get_text("text").strip():
+            return False
+        if page.get_images(full=True):
+            return False
+        if page.get_drawings():
+            return False
+    except Exception:
+        return False
+    return True
+
+
 def _ocr_pdf_pages(doc: Document, path: Path, options: ReadOptions) -> None:
     """给没有文本层的 PDF 页补 OCR 文字。"""
     manager = PluginManager(Path(options.plugin_dir) if options.plugin_dir else None)
@@ -59,31 +77,54 @@ def _ocr_pdf_pages(doc: Document, path: Path, options: ReadOptions) -> None:
     try:
         pdf = pymupdf.open(str(path))
         image_paths: list[str] = []
-        _notify(options, f"正在对 {len(needs)} 页做 OCR（可能要几十秒）…")
+        to_ocr: list[int] = []
+        blank: list[int] = []
         for page_number in needs:
             page = pdf[page_number - 1]
-            pix = page.get_pixmap(dpi=200)
-            target = tmpdir / f"p{page_number}.png"
-            pix.save(str(target))
-            image_paths.append(str(target))
+            if _page_is_blank(page):
+                blank.append(page_number)
+            else:
+                to_ocr.append(page_number)
 
-        result = manager.run_worker("ocr", {"images": image_paths})
-        if result.get("error"):
-            raise XdocError(f"OCR 失败: {result['error']}")
-        by_index = {item.get("index"): item for item in result.get("results") or []}
-
-        for page_number in needs:
-            item = by_index.get(page_number - 1) or {}
-            text = (item.get("text") or "").strip()
+        # 空白页：和「OCR 识别为空」的结果保持一致（去掉「没有文本层」的提示，
+        # 不加正文），但不用为此光栅化 + 跑一遍模型。
+        for page_number in blank:
             section = next((s for s in doc.sections if s.anchor == f"page:{page_number}"), None)
             if section is None:
                 continue
-            # 去掉"无文本层"的提示块，替换成 OCR 结果
-            section.blocks = [b for b in section.blocks if not (b.kind == "note" and "没有文本层" in b.text)]
-            if text:
-                section.add(Block(kind="text", text=text, meta={"ocr": True, "page": page_number}))
+            section.blocks = [b for b in section.blocks
+                              if not (b.kind == "note" and "没有文本层" in b.text)]
+
+        if to_ocr:
+            _notify(options, f"正在对 {len(to_ocr)} 页做 OCR（可能要几十秒）…")
+            for page_number in to_ocr:
+                page = pdf[page_number - 1]
+                pix = page.get_pixmap(dpi=200)
+                target = tmpdir / f"p{page_number}.png"
+                pix.save(str(target))
+                image_paths.append(str(target))
+
+            result = manager.run_worker("ocr", {"images": image_paths})
+            if result.get("error"):
+                raise XdocError(f"OCR 失败: {result['error']}")
+            by_index = {item.get("index"): item for item in result.get("results") or []}
+
+            for index, page_number in enumerate(to_ocr):
+                item = by_index.get(index) or {}
+                text = (item.get("text") or "").strip()
+                section = next((s for s in doc.sections if s.anchor == f"page:{page_number}"), None)
+                if section is None:
+                    continue
+                # 去掉"无文本层"的提示块，替换成 OCR 结果
+                section.blocks = [b for b in section.blocks
+                                  if not (b.kind == "note" and "没有文本层" in b.text)]
+                if text:
+                    section.add(Block(kind="text", text=text, meta={"ocr": True, "page": page_number}))
         pdf.close()
-        doc.meta["ocr_pages"] = list(needs)
+        if to_ocr:
+            doc.meta["ocr_pages"] = list(to_ocr)
+        if blank:
+            doc.meta["blank_pages"] = list(blank)
     finally:
         import shutil
 

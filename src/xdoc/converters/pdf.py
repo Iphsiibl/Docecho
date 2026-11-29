@@ -309,6 +309,12 @@ def convert(path: Path, options: ReadOptions, assets: AssetStore) -> Document:
     except Exception as exc:
         raise XdocError(f"无法打开 PDF: {exc}") from exc
 
+    if doc.needs_pass:
+        # 加密文档：PyMuPDF 能打开，但一读页面就抛 ValueError，
+        # 那个英文报错对用户没意义。这里提前拦下来，给一句能看懂的话。
+        doc.close()
+        raise XdocError("无法打开 PDF: 文档已加密，需要口令才能读取（请先解密再读）")
+
     needs_ocr: list[int] = []
     image_count = 0
     table_count = 0
