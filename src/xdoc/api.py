@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import os
 import tempfile
+import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import fields, replace
 from pathlib import Path
@@ -27,6 +28,11 @@ from .search import apply_search
 
 # 目录并行解析的门槛：文件太少时，起进程的开销比省下的时间还大
 PARALLEL_MIN_FILES = 2
+# 起进程的开销（Windows 上每个进程都要重新导入 Python 与依赖）大约 0.5 秒。
+# 目录里的文件要是都很小，串行反而更快——所以先串行读一个拿它估速，
+# 再决定剩下的要不要并行。实测 9 个小文件的目录：串行 0.13s，并行 1.30s（慢 10 倍），
+# 而 7 个大 PDF 的目录：串行 19.1s，并行 13.8s（快 1.4×）。
+PARALLEL_MIN_REMAINING_S = 0.8
 
 
 def _notify(options: ReadOptions, message: str) -> None:
@@ -271,31 +277,43 @@ def _read_collection(root: Path, options: ReadOptions) -> Document:
         else:
             docs[path] = _post_process(cached, options, strict_pages=False, with_search=False)
 
-    if len(todo) >= PARALLEL_MIN_FILES and not os.environ.get("XDOC_NO_PARALLEL"):
-        _notify(options, f"正在并行解析 {len(todo)} 个文件…")
-        payload = _options_payload(options)
-        workers = min(len(todo), max(2, (os.cpu_count() or 2)))
-        with ProcessPoolExecutor(max_workers=workers) as pool:
-            futures = {pool.submit(_read_file_worker, (str(p), payload)): p for p in todo}
-            for future in as_completed(futures):
-                path = futures[future]
-                try:
-                    result = future.result()
-                except Exception as exc:  # pragma: no cover - 子进程崩了
-                    result = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
-                if result.get("ok"):
-                    docs[path] = result["doc"]
-                else:
-                    skipped.append({
-                        "file": path.relative_to(root).as_posix(),
-                        "error": str(result.get("error") or "未知错误"),
-                    })
-    else:
-        for path in todo:
-            try:
-                docs[path] = _read_document(path, options, strict_pages=False, with_search=False)
-            except XdocError as exc:
-                skipped.append({"file": path.relative_to(root).as_posix(), "error": str(exc)})
+    remaining = list(todo)
+    if len(remaining) >= PARALLEL_MIN_FILES and not os.environ.get("XDOC_NO_PARALLEL"):
+        # 先串行读一个，用它估速：文件都不大时并行反而更慢（起进程要 0.5 秒）
+        probe = remaining.pop(0)
+        started = time.perf_counter()
+        try:
+            docs[probe] = _read_document(probe, options, strict_pages=False, with_search=False)
+        except XdocError as exc:
+            skipped.append({"file": probe.relative_to(root).as_posix(), "error": str(exc)})
+        per_file = time.perf_counter() - started
+        if remaining and per_file * len(remaining) > PARALLEL_MIN_REMAINING_S:
+            _notify(options, f"正在并行解析 {len(remaining)} 个文件…")
+            payload = _options_payload(options)
+            workers = min(len(remaining), max(2, (os.cpu_count() or 2)))
+            with ProcessPoolExecutor(max_workers=workers) as pool:
+                futures = {pool.submit(_read_file_worker, (str(p), payload)): p
+                           for p in remaining}
+                for future in as_completed(futures):
+                    path = futures[future]
+                    try:
+                        result = future.result()
+                    except Exception as exc:  # pragma: no cover - 子进程崩了
+                        result = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+                    if result.get("ok"):
+                        docs[path] = result["doc"]
+                    else:
+                        skipped.append({
+                            "file": path.relative_to(root).as_posix(),
+                            "error": str(result.get("error") or "未知错误"),
+                        })
+            remaining = []
+
+    for path in remaining:
+        try:
+            docs[path] = _read_document(path, options, strict_pages=False, with_search=False)
+        except XdocError as exc:
+            skipped.append({"file": path.relative_to(root).as_posix(), "error": str(exc)})
 
     sections: list[Section] = []
     files_meta: list[dict] = []

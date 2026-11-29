@@ -39,6 +39,13 @@ ROOT = Path(__file__).resolve().parent.parent
 SAMPLES = ROOT / "samples"
 DOCS = ROOT / "docs" / "tune"
 
+# 基准必须用独立的缓存目录：
+# 1) 不污染用户自己的缓存；
+# 2) 缓存键里没有代码版本——改了代码但缓存没清，测到的就是旧结果（踩过这个坑）。
+CACHE_DIR = DOCS / ".cache"
+CACHE_DIR.mkdir(parents=True, exist_ok=True)
+os.environ["XDOC_CACHE_DIR"] = str(CACHE_DIR)
+
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools"))
 
@@ -162,6 +169,14 @@ def multiset_f1(reference: str, candidate: str) -> tuple[float, float, float]:
     return p, r, f1
 
 
+def strip_front_matter(text: str) -> str:
+    """去掉 markdown 输出开头的 front-matter（--- ... ---）。"""
+    if not text.startswith("---"):
+        return text
+    parts = text.split("\n---\n", 1)
+    return parts[1] if len(parts) > 1 else text
+
+
 def truth_check(text: str, truth: dict) -> dict:
     """按素材自带的真值做断言。"""
     missing = [s for s in truth.get("must_contain", []) if s not in text]
@@ -259,11 +274,14 @@ def stage_parse(samples: list[Sample], runs: int, kinds: list[str]) -> list[dict
             "tables": sum(1 for s in doc.sections for b in s.blocks if b.kind == "table"),
             "headings": sum(1 for s in doc.sections for b in s.blocks if b.kind == "heading"),
         }
+        # 保真度只算正文：front-matter 里全是 sha256、路径、引擎名，
+        # 算进去会把「精确率」压到 0.3 上下（那是元数据，不是读出来的内容）。
+        body = strip_front_matter(text)
         if ref.strip():
-            row["token_recall"] = round(token_recall(ref, text), 4)
-            row["token_precision"] = round(token_precision(ref, text), 4)
-            row["shingle_recall"] = round(recall(ref, text), 4)
-        row.update(truth_check(text, sample.truth))
+            row["token_recall"] = round(token_recall(ref, body), 4)
+            row["token_precision"] = round(token_precision(ref, body), 4)
+            row["shingle_recall"] = round(recall(ref, body), 4)
+        row.update(truth_check(body, sample.truth))
         expected_sections = sample.truth.get("sections")
         if isinstance(expected_sections, int):
             row["sections_expected"] = expected_sections
@@ -558,6 +576,9 @@ def stage_collection(runs: int) -> list[dict]:
     if not root.exists():
         return []
     rows = []
+    # 预热：第一次读会把 docx/pptx/openpyxl/bs4 这些转换器都导入一遍
+    # （约 1 秒），不预热的话第一次测量会把这笔开销算进去。
+    read_document(root, ReadOptions(use_cache=False))
     os.environ["XDOC_NO_PARALLEL"] = "1"
     try:
         t0 = time.perf_counter()
@@ -787,6 +808,8 @@ def main() -> int:
                 rows = fn(samples, args.runs, kinds)
             elif name == "pdf_options":
                 rows = fn(samples, args.runs)
+            elif name == "cli":
+                rows = fn(samples, kinds)
             elif name == "collection":
                 rows = fn(args.runs)
             elif name == "mcp":

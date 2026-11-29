@@ -33,8 +33,39 @@ ROOT = Path(__file__).resolve().parent.parent
 SAMPLES = ROOT / "samples"
 EXTRA = SAMPLES / "extra"
 
-# 中文字体用 PyMuPDF 内置的 china-s（不依赖系统装了哪些字体）
-CJK_FONT = "china-s"
+# 中文字体：优先用系统字体文件（覆盖完整、无截断），
+# 找不到再退回 PyMuPDF 内置的 china-s。
+# 注意：内置 china-s 的 insert_text 会把长 ASCII 行截断到 51 个字符
+# （实测 "Results are cached by content hash to avoid repeate"），
+# 那会污染「该读出哪些字」的真值，所以这里必须用真实字体文件。
+FONT_NAME = "xtfont"
+_FONT_CANDIDATES = (
+    r"C:\Windows\Fonts\simhei.ttf",
+    r"C:\Windows\Fonts\msyh.ttc",
+    r"C:\Windows\Fonts\simsun.ttc",
+)
+_font_file: str | None = None
+
+
+def _font() -> str | None:
+    global _font_file
+    if _font_file is None:
+        _font_file = ""
+        for candidate in _FONT_CANDIDATES:
+            if Path(candidate).exists():
+                _font_file = candidate
+                break
+    return _font_file or None
+
+
+def put(page, x: float, y: float, text: str, size: float = 10.5) -> None:
+    """在页面上写一行字（统一走真实字体文件，避免内置字体截断长 ASCII 行）。"""
+    path = _font()
+    if path:
+        page.insert_text((x, y), text, fontname=FONT_NAME, fontfile=path, fontsize=size)
+    else:
+        page.insert_text((x, y), text, fontname="china-s", fontsize=size)
+
 
 records: list[dict] = []
 
@@ -97,7 +128,7 @@ def _draw_table(page, rows: list[list[str]], *, ruled: bool,
         for c, cell in enumerate(row):
             x = left + c * width / ncols + 6
             y = top + r * height / nrows + 18
-            page.insert_text((x, y), cell, fontname=CJK_FONT, fontsize=10)
+            put(page, x, y, cell, 10)
 
 
 TABLE_ROWS = [
@@ -114,10 +145,14 @@ def gen_ruled_table() -> None:
     path = out("extra/pdf/xt_ruled_table.pdf")
     doc = pymupdf.open()
     page = doc.new_page()
-    page.insert_text((60, 70), "合同清单 Contract List", fontname=CJK_FONT, fontsize=16)
-    page.insert_text((60, 92), "编号 A-2024-0018", fontname=CJK_FONT, fontsize=10)
+    put(page, 60, 70, "合同清单 Contract List", 16)
+    put(page, 60, 92, "编号 A-2024-0018", 10)
     _draw_table(page, TABLE_ROWS, ruled=True)
-    page.insert_text((60, 280), "合计 58,904.50", fontname=CJK_FONT, fontsize=11)
+    put(page, 60, 280, "合计 58,904.50", 11)
+    try:
+        doc.subset_fonts()   # 只嵌入用到的字形，否则每个 PDF 背上 10MB 字体
+    except Exception:
+        pass
     doc.save(str(path))
     doc.close()
     record("extra/pdf/xt_ruled_table.pdf", "pdf",
@@ -134,10 +169,14 @@ def gen_borderless_table() -> None:
     path = out("extra/pdf/xt_borderless_table.pdf")
     doc = pymupdf.open()
     page = doc.new_page()
-    page.insert_text((60, 70), "合同清单 Contract List", fontname=CJK_FONT, fontsize=16)
-    page.insert_text((60, 92), "编号 A-2024-0018", fontname=CJK_FONT, fontsize=10)
+    put(page, 60, 70, "合同清单 Contract List", 16)
+    put(page, 60, 92, "编号 A-2024-0018", 10)
     _draw_table(page, TABLE_ROWS, ruled=False)
-    page.insert_text((60, 280), "合计 58,904.50", fontname=CJK_FONT, fontsize=11)
+    put(page, 60, 280, "合计 58,904.50", 11)
+    try:
+        doc.subset_fonts()   # 只嵌入用到的字形，否则每个 PDF 背上 10MB 字体
+    except Exception:
+        pass
     doc.save(str(path))
     doc.close()
     record("extra/pdf/xt_borderless_table.pdf", "pdf",
@@ -189,11 +228,15 @@ def gen_cjk_mixed() -> None:
     doc = pymupdf.open()
     for spec in CJK_PAGES:
         page = doc.new_page()
-        page.insert_text((60, 70), spec["heading"], fontname=CJK_FONT, fontsize=18)
+        put(page, 60, 70, spec["heading"], 18)
         y = 110.0
         for line in spec["body"]:
-            page.insert_text((60, y), line, fontname=CJK_FONT, fontsize=10.5)
+            put(page, 60, y, line, 10.5)
             y += 22
+    try:
+        doc.subset_fonts()   # 只嵌入用到的字形，否则每个 PDF 背上 10MB 字体
+    except Exception:
+        pass
     doc.save(str(path))
     doc.close()
     record("extra/pdf/xt_cjk_mixed.pdf", "pdf",
@@ -226,13 +269,17 @@ def gen_bookmarked() -> None:
     toc = []
     for index, (title, lines) in enumerate(BOOKMARK_PAGES, start=1):
         page = doc.new_page()
-        page.insert_text((60, 70), title, fontname=CJK_FONT, fontsize=20)
+        put(page, 60, 70, title, 20)
         y = 110.0
         for line in lines:
-            page.insert_text((60, y), line, fontname=CJK_FONT, fontsize=10.5)
+            put(page, 60, y, line, 10.5)
             y += 22
         toc.append([1, title, index])
     doc.set_toc(toc)
+    try:
+        doc.subset_fonts()   # 只嵌入用到的字形，否则每个 PDF 背上 10MB 字体
+    except Exception:
+        pass
     doc.save(str(path))
     doc.close()
     record("extra/pdf/xt_bookmarked.pdf", "pdf",
@@ -291,11 +338,15 @@ def gen_mixed_scan() -> None:
     doc = pymupdf.open()
     for index in range(2):
         page = doc.new_page()
-        page.insert_text((60, 70), f"文本页 {index + 1}", fontname=CJK_FONT, fontsize=16)
-        page.insert_text((60, 100), "这一页有文本层，不需要 OCR。", fontname=CJK_FONT, fontsize=11)
+        put(page, 60, 70, f"文本页 {index + 1}", 16)
+        put(page, 60, 100, "这一页有文本层，不需要 OCR。", 11)
     for index in range(2):
         page = doc.new_page(width=595, height=842)
         page.insert_image(page.rect, filename=str(src))
+    try:
+        doc.subset_fonts()   # 只嵌入用到的字形，否则每个 PDF 背上 10MB 字体
+    except Exception:
+        pass
     doc.save(str(path))
     doc.close()
     record("extra/pdf/xt_mixed_scan.pdf", "pdf",
@@ -311,7 +362,11 @@ def gen_encrypted() -> None:
     path = out("extra/pdf/xt_encrypted.pdf")
     doc = pymupdf.open()
     page = doc.new_page()
-    page.insert_text((60, 70), "这是加密文档", fontname=CJK_FONT, fontsize=14)
+    put(page, 60, 70, "这是加密文档", 14)
+    try:
+        doc.subset_fonts()   # 只嵌入用到的字形，否则每个 PDF 背上 10MB 字体
+    except Exception:
+        pass
     doc.save(str(path), encryption=pymupdf.PDF_ENCRYPT_AES_256,
              owner_pw="owner-secret", user_pw="user-secret")
     doc.close()
@@ -326,8 +381,12 @@ def gen_rotated() -> None:
     path = out("extra/pdf/xt_rotated.pdf")
     doc = pymupdf.open()
     page = doc.new_page()
-    page.insert_text((60, 70), "旋转页测试 Rotation 90", fontname=CJK_FONT, fontsize=14)
+    put(page, 60, 70, "旋转页测试 Rotation 90", 14)
     page.set_rotation(90)
+    try:
+        doc.subset_fonts()   # 只嵌入用到的字形，否则每个 PDF 背上 10MB 字体
+    except Exception:
+        pass
     doc.save(str(path))
     doc.close()
     record("extra/pdf/xt_rotated.pdf", "pdf",
@@ -341,6 +400,10 @@ def gen_blank() -> None:
     path = out("extra/pdf/xt_blank.pdf")
     doc = pymupdf.open()
     doc.new_page()
+    try:
+        doc.subset_fonts()   # 只嵌入用到的字形，否则每个 PDF 背上 10MB 字体
+    except Exception:
+        pass
     doc.save(str(path))
     doc.close()
     record("extra/pdf/xt_blank.pdf", "pdf",
@@ -355,14 +418,17 @@ def gen_large_pdf(pages: int = 120) -> None:
     doc = pymupdf.open()
     for index in range(pages):
         page = doc.new_page()
-        page.insert_text((60, 70), f"第 {index + 1} 页 Large Page",
-                         fontname=CJK_FONT, fontsize=18)
+        put(page, 60, 70, f"第 {index + 1} 页 Large Page", 18)
         y = 110.0
         for line in range(18):
             text = (f"第 {index + 1} 页第 {line + 1} 段："
                     "文档转换应当忠实保留每一个字，金额与日期尤其不能错。")
-            page.insert_text((60, y), text, fontname=CJK_FONT, fontsize=10.5)
+            put(page, 60, y, text, 10.5)
             y += 20
+    try:
+        doc.subset_fonts()   # 只嵌入用到的字形，否则每个 PDF 背上 10MB 字体
+    except Exception:
+        pass
     doc.save(str(path))
     doc.close()
     record("extra/pdf/xt_large.pdf", "pdf",
@@ -427,7 +493,7 @@ def gen_rich_docx() -> None:
         tmp = out("extra/docx/_tmp_logo.png")
         doc2 = pymupdf.open()
         page = doc2.new_page(width=200, height=100)
-        page.insert_text((20, 55), "LOGO 标识", fontname=CJK_FONT, fontsize=18)
+        put(page, 20, 55, "LOGO 标识", 18)
         page.get_pixmap(dpi=100).save(str(tmp))
         doc2.close()
         d.add_picture(str(tmp), width=Inches(1.2))
@@ -798,7 +864,7 @@ def gen_ocr_images() -> None:
         page = doc.new_page(width=620, height=40 + 44 * len(lines))
         y = 50.0
         for line in lines:
-            page.insert_text((30, y), line, fontname=CJK_FONT, fontsize=18)
+            put(page, 30, y, line, 18)
             y += 44
         page.get_pixmap(dpi=150).save(str(path))
         doc.close()
@@ -814,7 +880,7 @@ def gen_ocr_rotated() -> None:
     text = "旋转的 OCR 样图 ROTATED"
     doc = pymupdf.open()
     page = doc.new_page(width=520, height=120)
-    page.insert_text((30, 70), text, fontname=CJK_FONT, fontsize=22)
+    put(page, 30, 70, text, 22)
     page.set_rotation(90)
     page.get_pixmap(dpi=150).save(str(path))
     doc.close()

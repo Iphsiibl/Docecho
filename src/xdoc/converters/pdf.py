@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import collections
 import re
-import statistics
 from pathlib import Path
 
 from ..assets import AssetStore
@@ -42,7 +41,14 @@ def _span_size(span: dict) -> float:
 
 
 def _body_size(page_dict: dict) -> float:
-    sizes: list[tuple[float, int]] = []
+    """正文字号：按字符数加权的字号中位数。
+
+    用「每个字号各占多少字符」直接算中位数，不把字号按字符数展开成一个大列表
+    ——一页两千字就是两千个元素，展开再排序纯属浪费。
+    语义与 statistics.median(展开后的列表) 完全一致（含偶数个时取中间两数的平均）。
+    """
+    counts: dict[float, int] = {}
+    total = 0
     for block in page_dict.get("blocks", []):
         if block.get("type") != 0:
             continue
@@ -50,13 +56,25 @@ def _body_size(page_dict: dict) -> float:
             for span in line.get("spans", []):
                 txt = span.get("text", "")
                 if txt.strip():
-                    sizes.append((_span_size(span), len(txt)))
-    if not sizes:
+                    size = _span_size(span)
+                    length = len(txt)
+                    counts[size] = counts.get(size, 0) + length
+                    total += length
+    if not total:
         return 0.0
-    weighted: list[float] = []
-    for size, count in sizes:
-        weighted.extend([size] * count)
-    return statistics.median(weighted)
+
+    def kth(index: int) -> float:
+        """展开后的列表里第 index 个（0 起）元素。"""
+        seen = 0
+        for size in sorted(counts):
+            seen += counts[size]
+            if index < seen:
+                return size
+        return max(counts)
+
+    if total % 2:
+        return kth(total // 2)
+    return (kth(total // 2 - 1) + kth(total // 2)) / 2
 
 
 def _heading_level(size: float, body: float) -> int:
@@ -75,19 +93,6 @@ def _block_lines(block: dict) -> list[str]:
         text = "".join(span.get("text", "") for span in line.get("spans", []))
         lines.append(text.rstrip())
     return lines
-
-
-def _page_plain_text(page_dict: dict) -> str:
-    """从 get_text("dict") 的结果还原纯文本（省一次 get_text 调用）。"""
-    parts: list[str] = []
-    for block in page_dict.get("blocks", []):
-        if block.get("type") != 0:
-            continue
-        for line in block.get("lines", []):
-            text = "".join(span.get("text", "") for span in line.get("spans", []))
-            if text.strip():
-                parts.append(text.rstrip())
-    return "\n".join(parts)
 
 
 def _ruling_stats(page) -> tuple[int, int]:
@@ -329,6 +334,19 @@ def convert(path: Path, options: ReadOptions, assets: AssetStore) -> Document:
         page_dict = page.get_text("dict")
         body = _body_size(page_dict)
 
+        # 一次性把每个文本块的正文取出来：后面判断「这页有没有文本层」、
+        # 拼正文都用它，不用把同样的行再拼一遍。
+        text_blocks: list[tuple[dict, str]] = []
+        has_text = False
+        for block in page_dict.get("blocks", []):
+            if block.get("type") != 0:
+                continue
+            text = "\n".join(_block_lines(block)).strip("\n")
+            if not text.strip():
+                continue
+            text_blocks.append((block, text))
+            has_text = True
+
         table_blocks: list[Block] = []
         table_boxes: list[tuple[tuple, str]] = []
         table_cells: list[tuple[tuple, str]] = []
@@ -342,13 +360,8 @@ def convert(path: Path, options: ReadOptions, assets: AssetStore) -> Document:
                 table_count += len(table_blocks)
 
         items: list[tuple[float, str, object]] = []
-        for block in page_dict.get("blocks", []):
-            if block.get("type") != 0:
-                continue
+        for block, text in text_blocks:
             bbox = block.get("bbox")
-            text = "\n".join(_block_lines(block)).strip("\n")
-            if not text.strip():
-                continue
             if bbox:
                 # 逐单元格比对：这段文字对应的格子里的内容，和它是不是一样。
                 # 对得上 → 说明表格已经以单元格的形态表达了它，丢掉原文（去重）；
@@ -382,7 +395,7 @@ def convert(path: Path, options: ReadOptions, assets: AssetStore) -> Document:
             else:
                 section.add(Block(kind="text", text=text))
 
-        if not _page_plain_text(page_dict).strip():
+        if not has_text:
             needs_ocr.append(page_number)
             section.add(Block(kind="note", text="（本页没有文本层，需要 OCR 才能读取内容）"))
 
