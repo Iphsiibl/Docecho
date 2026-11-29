@@ -26,6 +26,18 @@ from ..options import ReadOptions
 
 _WORD = re.compile(r"[0-9a-z]+|[\u4e00-\u9fff]")
 
+# 页级并行（实测不划算，已放弃，留着这段结论免得后人再踩一遍）：
+# 文本提取占 PDF 解析时间的一半以上（中文维基 64 页：57%），看着很该并行，
+# 但实测：
+#   25 页真实文档   串行 1.553s / 4 进程 1.900s / 7 进程 2.071s
+#   320 页大文档    串行 0.501s / 并行 0.841s
+#   64 页中文维基   串行 2.6s  / 并行 ≈ 持平（1.04×）
+# 起进程 0.43s + 子进程各自导入并重新打开 PDF，固定成本摊不开，
+# 进程越多反而越慢。线程更不行：PyMuPDF 不释放 GIL，
+# 实测 1/2/4/8 线程耗时完全一样（1.6s）。
+# 真要并行，粒度得是「整个文件」而不是「一页」——目录模式就是那么做的。
+PARALLEL_NOTE = "页级并行实测不划算，见 _parse_range 上方注释"
+
 
 def _cell_text(cell) -> str:
     """表格单元格：把换行压成空格。
@@ -303,6 +315,112 @@ def _covered_ratio(bbox, boxes: list[tuple]) -> float:
     return min(1.0, covered / area)
 
 
+def _parse_page(doc, page, page_number: int, options: ReadOptions, assets: AssetStore,
+                mode: str) -> tuple[Section, int, int, bool]:
+    """解析一页：返回 (这一节的 IR, 表格数, 图片数, 是否需要 OCR)。"""
+    section = Section(label=f"page {page_number}", anchor=f"page:{page_number}")
+    page_dict = page.get_text("dict")
+    body = _body_size(page_dict)
+
+    # 一次性把每个文本块的正文取出来：后面判断「这页有没有文本层」、
+    # 拼正文都用它，不用把同样的行再拼一遍。
+    text_blocks: list[tuple[dict, str]] = []
+    has_text = False
+    for block in page_dict.get("blocks", []):
+        if block.get("type") != 0:
+            continue
+        text = "\n".join(_block_lines(block)).strip("\n")
+        if not text.strip():
+            continue
+        text_blocks.append((block, text))
+        has_text = True
+
+    table_blocks: list[Block] = []
+    table_boxes: list[tuple[tuple, str]] = []
+    table_cells: list[tuple[tuple, str]] = []
+    table_count = 0
+    if mode != "off":
+        _, vertical = _ruling_stats(page)
+        # 门控：只有竖线的页面才可能有表格（lines_strict 靠竖线分列）。
+        # 实测 119 页里真正有表的 10 页全都 ≥4 条竖线，而只有横线的页面
+        # 一张表也识别不出来 → 跳过它们不丢内容，却省下大部分抽表时间。
+        if mode == "on" or vertical:
+            table_blocks, table_boxes, table_cells = _table_blocks(page, options)
+            table_count = len(table_blocks)
+
+    items: list[tuple[float, str, object]] = []
+    for block, text in text_blocks:
+        bbox = block.get("bbox")
+        if bbox:
+            # 逐单元格比对：这段文字对应的格子里的内容，和它是不是一样。
+            # 对得上 → 说明表格已经以单元格的形态表达了它，丢掉原文（去重）；
+            # 对不上 → 保留原文（宁可重复也不丢字）。
+            expected = _covered_cells_text(bbox, table_cells)
+            if not expected:
+                # 拿不到单元格信息时退回整表比对
+                expected = " ".join(tbl_text for box, tbl_text in table_boxes
+                                    if _covered_ratio(bbox, [box]) >= 0.75)
+            if expected and _text_represented(text, expected):
+                continue  # 这段文字已经以表格单元格的形态输出了
+        items.append((bbox[1], "text", (block, text)))
+
+    for block in table_blocks:
+        bbox = block.meta.get("bbox")
+        top = float(bbox[1]) if bbox else 0.0
+        items.append((top, "table", block))
+
+    items.sort(key=lambda item: item[0])
+
+    for _, kind, payload in items:
+        if kind == "table":
+            section.add(payload)  # type: ignore[arg-type]
+            continue
+        block_dict, text = payload  # type: ignore[misc]
+        size = max((_span_size(s) for line in block_dict.get("lines", [])
+                     for s in line.get("spans", []) if s.get("text", "").strip()), default=0.0)
+        level = _heading_level(size, body)
+        if level:
+            section.add(Block(kind="heading", text=text.strip(), level=level))
+        else:
+            section.add(Block(kind="text", text=text))
+
+    if not has_text:
+        section.add(Block(kind="note", text="（本页没有文本层，需要 OCR 才能读取内容）"))
+
+    image_count = 0
+    if options.images == "refs":
+        for img_index, img in enumerate(page.get_images(full=True), start=1):
+            xref = img[0]
+            try:
+                data = doc.extract_image(xref)
+            except Exception:
+                continue
+            ext = data.get("ext", "png")
+            rel = assets.save(data["image"], f"p{page_number}-img{img_index}.{ext}")
+            if rel:
+                section.add(Block(kind="image", src=rel, text=f"第 {page_number} 页图片 {img_index}"))
+                image_count += 1
+
+    return section, table_count, image_count, not has_text
+
+
+def _parse_range(doc, start: int, end: int, options: ReadOptions, assets: AssetStore,
+                 mode: str) -> tuple[list[Section], int, int, list[int]]:
+    """串行解析第 [start, end) 页。"""
+    sections: list[Section] = []
+    tables = images = 0
+    needs: list[int] = []
+    for index in range(start, end):
+        section, table_count, image_count, need_ocr = _parse_page(
+            doc, doc[index], index + 1, options, assets, mode)
+        sections.append(section)
+        tables += table_count
+        images += image_count
+        if need_ocr:
+            needs.append(index + 1)
+    return sections, tables, images, needs
+
+
 def convert(path: Path, options: ReadOptions, assets: AssetStore) -> Document:
     try:
         import pymupdf
@@ -320,99 +438,22 @@ def convert(path: Path, options: ReadOptions, assets: AssetStore) -> Document:
         doc.close()
         raise XdocError("无法打开 PDF: 文档已加密，需要口令才能读取（请先解密再读）")
 
-    needs_ocr: list[int] = []
     image_count = 0
     table_count = 0
     sections: list[Section] = []
+    needs_ocr: list[int] = []
     mode = getattr(options, "tables", "auto")
     if mode not in ("off", "auto", "on"):
         mode = "auto"
 
-    for page_index, page in enumerate(doc):
-        page_number = page_index + 1
-        section = Section(label=f"page {page_number}", anchor=f"page:{page_number}")
-        page_dict = page.get_text("dict")
-        body = _body_size(page_dict)
+    total_pages = doc.page_count
 
-        # 一次性把每个文本块的正文取出来：后面判断「这页有没有文本层」、
-        # 拼正文都用它，不用把同样的行再拼一遍。
-        text_blocks: list[tuple[dict, str]] = []
-        has_text = False
-        for block in page_dict.get("blocks", []):
-            if block.get("type") != 0:
-                continue
-            text = "\n".join(_block_lines(block)).strip("\n")
-            if not text.strip():
-                continue
-            text_blocks.append((block, text))
-            has_text = True
-
-        table_blocks: list[Block] = []
-        table_boxes: list[tuple[tuple, str]] = []
-        table_cells: list[tuple[tuple, str]] = []
-        if mode != "off":
-            _, vertical = _ruling_stats(page)
-            # 门控：只有竖线的页面才可能有表格（lines_strict 靠竖线分列）。
-            # 实测 119 页里真正有表的 10 页全都 ≥4 条竖线，而只有横线的页面
-            # 一张表也识别不出来 → 跳过它们不丢内容，却省下大部分抽表时间。
-            if mode == "on" or vertical:
-                table_blocks, table_boxes, table_cells = _table_blocks(page, options)
-                table_count += len(table_blocks)
-
-        items: list[tuple[float, str, object]] = []
-        for block, text in text_blocks:
-            bbox = block.get("bbox")
-            if bbox:
-                # 逐单元格比对：这段文字对应的格子里的内容，和它是不是一样。
-                # 对得上 → 说明表格已经以单元格的形态表达了它，丢掉原文（去重）；
-                # 对不上 → 保留原文（宁可重复也不丢字）。
-                expected = _covered_cells_text(bbox, table_cells)
-                if not expected:
-                    # 拿不到单元格信息时退回整表比对
-                    expected = " ".join(tbl_text for box, tbl_text in table_boxes
-                                        if _covered_ratio(bbox, [box]) >= 0.75)
-                if expected and _text_represented(text, expected):
-                    continue  # 这段文字已经以表格单元格的形态输出了
-            items.append((bbox[1], "text", (block, text)))
-
-        for block in table_blocks:
-            bbox = block.meta.get("bbox")
-            top = float(bbox[1]) if bbox else 0.0
-            items.append((top, "table", block))
-
-        items.sort(key=lambda item: item[0])
-
-        for _, kind, payload in items:
-            if kind == "table":
-                section.add(payload)  # type: ignore[arg-type]
-                continue
-            block_dict, text = payload  # type: ignore[misc]
-            size = max((_span_size(s) for line in block_dict.get("lines", [])
-                         for s in line.get("spans", []) if s.get("text", "").strip()), default=0.0)
-            level = _heading_level(size, body)
-            if level:
-                section.add(Block(kind="heading", text=text.strip(), level=level))
-            else:
-                section.add(Block(kind="text", text=text))
-
-        if not has_text:
-            needs_ocr.append(page_number)
-            section.add(Block(kind="note", text="（本页没有文本层，需要 OCR 才能读取内容）"))
-
-        if options.images == "refs":
-            for img_index, img in enumerate(page.get_images(full=True), start=1):
-                xref = img[0]
-                try:
-                    data = doc.extract_image(xref)
-                except Exception:
-                    continue
-                ext = data.get("ext", "png")
-                rel = assets.save(data["image"], f"p{page_number}-img{img_index}.{ext}")
-                if rel:
-                    section.add(Block(kind="image", src=rel, text=f"第 {page_number} 页图片 {img_index}"))
-                    image_count += 1
-
-        sections.append(section)
+    # 曾经试过「页级并行」：把页分给多个进程同时解析。
+    # 实测不划算，已经放弃（原因写在 PARALLEL_NOTE 里）：
+    # 25 页真实文档串行 1.55s、并行 1.90s；320 页大文档串行 0.50s、并行 0.84s。
+    # 起进程 + 子进程里重新导入 + 各自打开 PDF 的固定成本摊不开。
+    sections, table_count, image_count, needs_ocr = _parse_range(
+        doc, 0, total_pages, options, assets, mode)
 
     meta = {
         "engine": f"pymupdf {getattr(pymupdf, '__version__', '')}".strip(),
