@@ -238,6 +238,11 @@ class PluginManager:
 
     def _install_python_plugin(self, spec: PluginSpec, directory: Path) -> None:
         venv_dir = directory / "venv"
+        # 安装必须可重入：上次失败会留下半个 venv，再跑一次时
+        # `uv venv` 会因为「已存在」直接报错，用户就再也装不上了。
+        # 先清干净再重建，保证重跑一定能恢复。
+        if venv_dir.exists():
+            shutil.rmtree(venv_dir, ignore_errors=True)
         uv = shutil.which("uv")
         try:
             if uv:
@@ -271,8 +276,9 @@ class PluginManager:
             shutil.copy2(source, directory / spec.worker)
 
         if spec.warmup:
-            # 模型在安装期下载到插件目录里，运行期完全离线
-            env = self._plugin_env(spec.name)
+            # 模型在安装期下载到插件目录里，运行期完全离线。
+            # 安装期必须允许联网：这里正是下载模型的那一步。
+            env = self._plugin_env(spec.name, offline=False)
             code, output = _run_step([str(self.venv_python(spec.name)), "-c", spec.warmup],
                                      env=env)
             if code:
@@ -320,10 +326,15 @@ class PluginManager:
         return {"plugin": name, "status": "uninstalled" if existed else "not-installed"}
 
     # ---------- 使用 ----------
-    def _plugin_env(self, name: str) -> dict[str, str]:
+    def _plugin_env(self, name: str, *, offline: bool = True) -> dict[str, str]:
         """插件运行/安装时的环境变量：模型缓存指向插件目录（卸载即彻底删除）。
 
-        运行期强制离线：模型已经在安装期下载好，转写时不允许再去连模型仓库。
+        `offline=True`（运行期）：强制离线——模型已经在安装期下载好，
+        转写时不允许再去连模型仓库。
+
+        `offline=False`（安装期）：允许联网下载模型。
+        这里必须显式清掉 *_OFFLINE 变量：安装期正是要联网的，
+        带着离线开关去下模型必然失败（faster-whisper / funasr 都会直接报错）。
         """
         env = dict(os.environ)
         env.setdefault("PYTHONIOENCODING", "utf-8")
@@ -331,9 +342,11 @@ class PluginManager:
         env["MODELSCOPE_CACHE"] = str(models)
         env["HF_HOME"] = str(models)
         env["XDOC_PLUGIN_DIR"] = str(self.plugin_dir(name))
-        env["MODELSCOPE_OFFLINE"] = "1"
-        env["HF_HUB_OFFLINE"] = "1"
-        env["TRANSFORMERS_OFFLINE"] = "1"
+        for key in ("MODELSCOPE_OFFLINE", "HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE"):
+            if offline:
+                env[key] = "1"
+            else:
+                env.pop(key, None)
         return env
 
     def ffmpeg_path(self, tool: str = "ffmpeg") -> Path | None:

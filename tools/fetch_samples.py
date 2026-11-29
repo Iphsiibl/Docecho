@@ -68,7 +68,7 @@ MANIFEST: list[tuple[str, str, str, str]] = [
      "52494646", "FunASR 官方中文朗读示例（真实人声）"),
     ("audio/en_jfk.flac",
      "https://raw.githubusercontent.com/openai/whisper/main/tests/jfk.flac",
-     "664c6141", "whisper 官方英文示例（已知台词）"),
+     "664c6143", "whisper 官方英文示例（已知台词）"),
     ("video/big_buck_bunny.mp4",
      "https://raw.githubusercontent.com/mediaelement/mediaelement-files/master/big_buck_bunny.mp4",
      "", "真实视频样本（画面+音轨）"),
