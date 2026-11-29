@@ -25,7 +25,7 @@ from ..errors import XdocError
 from ..ir import Block, Document, Section
 from ..options import ReadOptions
 
-_WORD = re.compile(r"[0-9a-z\u4e00-\u9fff]+")
+_WORD = re.compile(r"[0-9a-z]+|[\u4e00-\u9fff]")
 
 
 def _cell_text(cell) -> str:
@@ -154,10 +154,75 @@ def _find_tables(page) -> list:
     return list(getattr(found, "tables", []) or [])
 
 
-def _table_blocks(page, options: ReadOptions) -> tuple[list[Block], list[tuple[tuple, str]]]:
-    """返回 (表格块, [(bbox, 表格文本)])。"""
+def _table_cells(table, rows: list[list[str]]) -> list[tuple[tuple, str]]:
+    """表格的单元格：[(bbox, 文本)]，按行优先。
+
+    有了单元格 bbox，才能回答「这段文字对应哪一个格子」。
+    只跟整张表的文本比对是不够的：同一个词在别的格子出现时，会掩盖
+    本格子被截断的字——实测 arXiv 论文里 "application" 被抽成 "applicati"，
+    因为表里另一处也有 "application"，整表比对就以为「已经表达过了」，
+    于是把原文丢掉，那两个字永远回不来了。
+    """
+    out: list[tuple[tuple, str]] = []
+    try:
+        table_rows = list(getattr(table, "rows", []) or [])
+    except Exception:
+        return out
+    for index, row in enumerate(table_rows):
+        if index >= len(rows):
+            break
+        try:
+            cell_boxes = list(getattr(row, "cells", ()) or ())
+        except Exception:
+            continue
+        texts = rows[index]
+        for col, cell_bbox in enumerate(cell_boxes):
+            if col >= len(texts):
+                break
+            text = texts[col]
+            if not text or not cell_bbox:
+                continue
+            try:
+                out.append((tuple(cell_bbox), text))
+            except TypeError:
+                continue
+    return out
+
+
+def _covered_cells_text(bbox, cells: list[tuple[tuple, str]]) -> str:
+    """这个文本块盖住的那些单元格的文字（按阅读顺序拼起来）。
+
+    盖住判定：单元格被文本块覆盖 ≥ 50% 的面积才算。
+    只擦到一点边的（比如压在表格边框上的标题）不算，
+    否则会把不属于这个格的文字也算进来，比对就失真了。
+    """
+    if not bbox or not cells:
+        return ""
+    x0, y0, x1, y1 = bbox
+    picked: list[tuple[float, float, str]] = []
+    for cell_bbox, text in cells:
+        cx0, cy0, cx1, cy1 = cell_bbox
+        ix0, iy0 = max(x0, cx0), max(y0, cy0)
+        ix1, iy1 = min(x1, cx1), min(y1, cy1)
+        if ix1 <= ix0 or iy1 <= iy0:
+            continue
+        inter = (ix1 - ix0) * (iy1 - iy0)
+        area = (cx1 - cx0) * (cy1 - cy0)
+        if area <= 0 or inter / area < 0.5:
+            continue
+        picked.append((cy0, cx0, text))
+    if not picked:
+        return ""
+    picked.sort()
+    return " ".join(text for _, _, text in picked)
+
+
+def _table_blocks(page, options: ReadOptions) -> tuple[list[Block], list[tuple[tuple, str]],
+                                                        list[tuple[tuple, str]]]:
+    """返回 (表格块, [(表 bbox, 表文本)], [(单元格 bbox, 单元格文本)])。"""
     blocks: list[Block] = []
     boxes: list[tuple[tuple, str]] = []
+    cells: list[tuple[tuple, str]] = []
     for table in _find_tables(page):
         try:
             data = table.extract()
@@ -172,18 +237,32 @@ def _table_blocks(page, options: ReadOptions) -> tuple[list[Block], list[tuple[t
         blocks.append(Block(kind="table", rows=rows, header=True,
                             meta={"bbox": list(table.bbox) if table.bbox else None}))
         if table.bbox:
-            flat = "".join("".join(row) for row in rows)
+            # 单元格之间必须留分隔：直接拼起来会把上一格的「1,234.00」和
+            # 下一格的「2024-01-15」粘成一个 token（002024），两边对不上，
+            # 结果是表格里的字被原样再输出一遍。
+            flat = " ".join(" ".join(row) for row in rows)
             boxes.append((tuple(table.bbox), flat))
-    return blocks, boxes
+        cells.extend(_table_cells(table, rows))
+    return blocks, boxes, cells
 
 
-def _text_represented(block_text: str, table_text: str, tolerance: float = 0.05) -> bool:
+def _text_represented(block_text: str, table_text: str, tolerance: float = 0.0) -> bool:
     """判断文本块的内容是否已经被表格单元格完整表达。
 
-    按"词"做多重集比较（忽略顺序与空白）：如果块里的词几乎都能在表格文本里找到，
+    按"词"做多重集比较（忽略顺序与空白）：如果块里的词都能在表格文本里找到，
     说明表格已经包含这段内容，可以丢掉原始文本块（避免重复）；
-    如果缺了一部分（表格抽取时丢了字，或表格 bbox 误吞了正文），
-    就保留原始文本块，宁可重复也不丢字。
+    只要缺了一点（表格抽取时丢了字，或表格 bbox 误吞了正文），
+    就保留原始文本块——宁可重复也不丢字。
+
+    分词规则：**中文按单字切**（`[0-9a-z]+|[一-鿿]`），英文/数字按词切。
+    这一点很关键：中文没有空格，按整段切会把「合同1,234.00」切成一个词，
+    而表格文本是各单元格拼接起来的（中间没有分隔符），两边永远对不上——
+    结果就是表格里的每个字都被原样再输出一遍（实测精确率掉到 0.30，
+    中文维基这类「表里是中文」的文档受害最重）。
+    按单字切以后，「合同」「1」「234」「00」逐个对得上，重复就消失了。
+
+    容差默认 0：必须**一字不差**才算「已经表达」。
+    宁可多输出一遍，也不能少一个字——这是这个工具的底线。
     """
     words = _WORD.findall(block_text.lower())
     if not words:
@@ -246,13 +325,14 @@ def convert(path: Path, options: ReadOptions, assets: AssetStore) -> Document:
 
         table_blocks: list[Block] = []
         table_boxes: list[tuple[tuple, str]] = []
+        table_cells: list[tuple[tuple, str]] = []
         if mode != "off":
             _, vertical = _ruling_stats(page)
             # 门控：只有竖线的页面才可能有表格（lines_strict 靠竖线分列）。
             # 实测 119 页里真正有表的 10 页全都 ≥4 条竖线，而只有横线的页面
             # 一张表也识别不出来 → 跳过它们不丢内容，却省下大部分抽表时间。
             if mode == "on" or vertical:
-                table_blocks, table_boxes = _table_blocks(page, options)
+                table_blocks, table_boxes, table_cells = _table_blocks(page, options)
                 table_count += len(table_blocks)
 
         items: list[tuple[float, str, object]] = []
@@ -264,9 +344,15 @@ def convert(path: Path, options: ReadOptions, assets: AssetStore) -> Document:
             if not text.strip():
                 continue
             if bbox:
-                covering = [tbl_text for box, tbl_text in table_boxes
-                            if _covered_ratio(bbox, [box]) >= 0.75]
-                if covering and _text_represented(text, "".join(covering)):
+                # 逐单元格比对：这段文字对应的格子里的内容，和它是不是一样。
+                # 对得上 → 说明表格已经以单元格的形态表达了它，丢掉原文（去重）；
+                # 对不上 → 保留原文（宁可重复也不丢字）。
+                expected = _covered_cells_text(bbox, table_cells)
+                if not expected:
+                    # 拿不到单元格信息时退回整表比对
+                    expected = " ".join(tbl_text for box, tbl_text in table_boxes
+                                        if _covered_ratio(bbox, [box]) >= 0.75)
+                if expected and _text_represented(text, expected):
                     continue  # 这段文字已经以表格单元格的形态输出了
             items.append((bbox[1], "text", (block, text)))
 
