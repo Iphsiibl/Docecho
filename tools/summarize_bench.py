@@ -113,8 +113,8 @@ def main() -> int:
     print("\n=== 检索")
     for r in data.get("search", []):
         print(f"  {r['sample'][:34]:34s} {r['pattern'][:18]:18s} "
-              f"expect={r['expected_hits']:>3} got={r['total_hits']:>3} "
-              f"ratio={r['hit_ratio']:.3f} {r['seconds']:6.3f}s")
+              f"出现次数 期望={r['expected_occurrences']:>4} 实际={r['actual_occurrences']:>4} "
+              f"({r['occurrence_ratio']:.3f})  命中行数={r['total_hits']:>4} {r['seconds']:6.3f}s")
 
     print("\n=== 缓存")
     for r in data.get("cache", []):

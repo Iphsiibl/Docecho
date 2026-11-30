@@ -485,7 +485,16 @@ def stage_outline(samples: list[Sample]) -> list[dict]:
 
 
 def stage_search(samples: list[Sample]) -> list[dict]:
-    """检索：命中数与准确率要对得上。"""
+    """检索：命中数与准确率要对得上。
+
+    口径说明：xdoc 的检索是**按行**报的（一行里出现 5 次只算 1 处命中），
+    所以不能直接拿「参考文本里该词出现几次」去比——那是两种计数。
+    这里同时记三个数：
+      expected_occurrences  参考文本里该模式的**出现次数**
+      actual_occurrences    xdoc 输出里该模式的**出现次数**（内容对不对）
+      total_hits            xdoc 检索自己报的命中行数
+    前两个相等 → 内容没丢；第三个是功能本身的计数口径。
+    """
     from xdoc.api import read_document
     from xdoc.options import ReadOptions, SearchSpec
 
@@ -501,10 +510,11 @@ def stage_search(samples: list[Sample]) -> list[dict]:
         for pattern, regex, ignore_case in (("Transformer", False, True),
                                              ("第一章", False, True),
                                              (r"\d{4}-\d{2}-\d{2}", True, True)):
+            flags = re.IGNORECASE if ignore_case else 0
             if regex:
-                expected = len(re.findall(pattern, ref, re.IGNORECASE))
+                expected = len(re.findall(pattern, ref, flags))
             else:
-                expected = len(re.findall(re.escape(pattern), ref, re.IGNORECASE))
+                expected = len(re.findall(re.escape(pattern), ref, flags))
             if expected == 0:
                 continue
             spec = SearchSpec(pattern=pattern, regex=regex, ignore_case=ignore_case,
@@ -513,15 +523,18 @@ def stage_search(samples: list[Sample]) -> list[dict]:
             doc = read_document(sample.path, ReadOptions(use_cache=False, search=spec))
             elapsed = time.perf_counter() - started
             info = doc.meta.get("search", {})
+            plain = read_document(sample.path, ReadOptions(use_cache=False))
+            actual = len(re.findall(pattern, plain.text, flags))
             rows.append({
                 "sample": sample.rel,
                 "pattern": pattern,
                 "regex": regex,
-                "expected_hits": expected,
+                "expected_occurrences": expected,
+                "actual_occurrences": actual,
+                "occurrence_ratio": round(actual / expected, 3),
                 "total_hits": info.get("total"),
                 "returned": info.get("returned"),
                 "seconds": round(elapsed, 4),
-                "hit_ratio": round((info.get("total") or 0) / expected, 3),
             })
     return rows
 
@@ -823,6 +836,16 @@ def main() -> int:
         print(f"[{name}] {len(rows)} 行，{time.perf_counter() - started:.1f}s", flush=True)
 
     json_path = DOCS / f"bench-{args.label}.json"
+    # 合并而不是覆盖：分阶段跑（比如先全量、后单独补 av）时，
+    # 覆盖会把前面阶段的数据抹掉——踩过一次，报告差点拿到空数据。
+    if json_path.exists():
+        try:
+            previous = json.loads(json_path.read_text(encoding="utf-8"))
+        except ValueError:
+            previous = {}
+        if isinstance(previous, dict):
+            previous.update(payload)
+            payload = previous
     json_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2, default=str),
                          encoding="utf-8")
     md_path = DOCS / f"bench-{args.label}.md"

@@ -49,7 +49,7 @@ def compare_stage(name: str, before: list[dict], after: list[dict]) -> tuple[lis
                    if any(k in r for r in before + after)]
     acc_fields = [k for k in ("token_recall", "token_precision", "shingle_recall",
                               "char_f1", "char_recall", "char_precision", "cer",
-                              "coverage", "hit_ratio", "must_contain_ok",
+                              "coverage", "occurrence_ratio", "must_contain_ok",
                               "sections_ok", "tables_ok", "same_as_default",
                               "same_text")
                   if any(k in r for r in before + after)]

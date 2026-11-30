@@ -861,7 +861,10 @@ def gen_ocr_images() -> None:
     for rel, lines, note in OCR_IMAGE_SPECS:
         path = out(rel)
         doc = pymupdf.open()
-        page = doc.new_page(width=620, height=40 + 44 * len(lines))
+        # 页面要够宽：文字超出页面就会被裁掉（渲染成图时超出部分不在画面里，
+        # OCR 自然认不到——那是素材的锅，不是工具的锅）。
+        width = max(620, int(max(len(line) for line in lines) * 18 + 120))
+        page = doc.new_page(width=width, height=40 + 44 * len(lines))
         y = 50.0
         for line in lines:
             put(page, 30, y, line, 18)
@@ -927,9 +930,11 @@ def gen_audio_derivatives() -> None:
                    "-i", str(zh), "-filter_complex",
                    "[0:a][1:a][2:a][3:a][4:a]concat=n=5:v=0:a=1[out]",
                    "-map", "[out]", str(path)]):
+        # 5 段拼接 → 真值也是 5 遍
+        sentence = "欢迎大家来体验达摩院推出的语音识别模型。"
         record("extra/audio/xt_long_zh.wav", "audio",
                "5 段拼接的中文长音频（约 65 秒）：转写耗时与稳定性",
-               {"asr_text": "欢迎大家来体验达摩院推出的语音识别模型。",
+               {"asr_text": sentence * 5,
                 "must_contain": [], "must_not_contain": []})
 
 
