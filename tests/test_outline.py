@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from xdoc.api import read, read_document
-from xdoc.options import ReadOptions
+from docecho.api import read, read_document
+from docecho.options import ReadOptions
 
 
 def _md(tmp_path, name: str, body: str):

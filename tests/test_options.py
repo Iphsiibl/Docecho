@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from xdoc.errors import XdocError
-from xdoc.ir import Block, Document, Section
-from xdoc.options import (
+from docecho.errors import DocechoError
+from docecho.ir import Block, Document, Section
+from docecho.options import (
     ReadOptions,
     apply_budget,
     decode_cursor,
@@ -45,8 +45,8 @@ def test_cursor_roundtrip():
 
 
 def test_cursor_rejects_garbage():
-    # 必须是 XdocError（不是裸 ValueError），否则 CLI 会甩给用户一整页堆栈
-    with pytest.raises(XdocError):
+    # 必须是 DocechoError（不是裸 ValueError），否则 CLI 会甩给用户一整页堆栈
+    with pytest.raises(DocechoError):
         decode_cursor("not-a-cursor!!")
 
 

@@ -31,8 +31,8 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools"))
 
 from ruler import REF, recall, token_recall  # noqa: E402
-from xdoc.api import read_with_meta  # noqa: E402
-from xdoc.options import ReadOptions  # noqa: E402
+from docecho.api import read_with_meta  # noqa: E402
+from docecho.options import ReadOptions  # noqa: E402
 
 # ---------------------------------------------------------------- 地面真值
 # OCR 真值：人工看图确认（见 docs/ACCEPTANCE.md 里的图）
@@ -125,8 +125,8 @@ def multiset_prf(reference: str, candidate: str) -> tuple[float, float, float]:
 
 def speech_bounds(path: Path) -> tuple[float, float] | None:
     """用能量阈值独立测量语音起止（不依赖 ASR 模型自己的输出）。"""
-    ffmpeg = Path.home() / ".local" / "share" / "xdoc" / "plugins" / "media" / "ffmpeg.exe"
-    tmp = Path(os.environ.get("TEMP", ".")) / f"xdoc-vad-{path.stem}.wav"
+    ffmpeg = Path.home() / ".local" / "share" / "docecho" / "plugins" / "media" / "ffmpeg.exe"
+    tmp = Path(os.environ.get("TEMP", ".")) / f"docecho-vad-{path.stem}.wav"
     try:
         if path.suffix.lower() != ".wav":
             subprocess.run(
@@ -167,7 +167,7 @@ def speech_bounds(path: Path) -> tuple[float, float] | None:
 
 
 # ---------------------------------------------------------------- 引擎运行
-def run_xdoc(path: Path, options: ReadOptions | None = None) -> dict:
+def run_docecho(path: Path, options: ReadOptions | None = None) -> dict:
     started = time.perf_counter()
     try:
         options = options or ReadOptions(format="markdown")
@@ -248,7 +248,7 @@ def check_text_fidelity(runs: int, quick: bool) -> list[dict]:
         ref = REF.get(path.suffix.lower().lstrip("."), lambda _p: "")(path)
         if not ref.strip():
             continue
-        res = timed(run_xdoc, path, runs)
+        res = timed(run_docecho, path, runs)
         if not res.get("ok"):
             rows.append({"sample": rel, "ok": False, "error": res.get("error")})
             continue
@@ -277,7 +277,7 @@ def check_traceability() -> list[dict]:
         import pymupdf
         with pymupdf.open(str(path)) as doc:
             pages = doc.page_count
-        res = run_xdoc(path)
+        res = run_docecho(path)
         anchors = res.get("anchors", 0)
         rows.append({"sample": path.relative_to(SAMPLES).as_posix(), "kind": "pdf",
                      "expected": pages, "actual": anchors,
@@ -286,7 +286,7 @@ def check_traceability() -> list[dict]:
     for path in sorted((SAMPLES / "pptx").glob("*.pptx")):
         from pptx import Presentation
         slides = len(Presentation(str(path)).slides)
-        res = run_xdoc(path)
+        res = run_docecho(path)
         anchors = res.get("anchors", 0)
         rows.append({"sample": path.relative_to(SAMPLES).as_posix(), "kind": "pptx",
                      "expected": slides, "actual": anchors,
@@ -295,7 +295,7 @@ def check_traceability() -> list[dict]:
     for path in sorted((SAMPLES / "xlsx").glob("*.xlsx")):
         import openpyxl
         sheets = len(openpyxl.load_workbook(str(path), read_only=True).worksheets)
-        res = run_xdoc(path)
+        res = run_docecho(path)
         anchors = res.get("anchors", 0)
         rows.append({"sample": path.relative_to(SAMPLES).as_posix(), "kind": "xlsx",
                      "expected": sheets, "actual": anchors,
@@ -307,7 +307,7 @@ def check_ocr() -> list[dict]:
     """OCR 准确率。
 
     只取文档里的 text 块（OCR 出来的字），不含 section 头、图片说明和
-    资产路径——那些是 xdoc 自己的元信息，不是被识别出来的文字。
+    资产路径——那些是 docecho 自己的元信息，不是被识别出来的文字。
     指标用无序的多重集 F1：海报/扫描件的阅读顺序本来就不确定。
     """
     rows = []
@@ -316,7 +316,7 @@ def check_ocr() -> list[dict]:
         if not path.exists():
             rows.append({"sample": rel, "ok": False, "error": "样本缺失"})
             continue
-        res = run_xdoc(path, ReadOptions(format="json"))
+        res = run_docecho(path, ReadOptions(format="json"))
         if not res.get("ok"):
             rows.append({"sample": rel, "ok": False, "error": res.get("error")})
             continue
@@ -341,7 +341,7 @@ def check_asr() -> list[dict]:
             rows.append({"sample": rel, "ok": False, "error": "样本缺失"})
             continue
         options = ReadOptions(format="json", asr="zh" if rel.startswith("audio/zh") else "whisper")
-        res = run_xdoc(path, options)
+        res = run_docecho(path, options)
         if not res.get("ok"):
             rows.append({"sample": rel, "ok": False, "error": res.get("error")})
             continue
@@ -393,7 +393,7 @@ def check_offline() -> list[dict]:
     for rel, extra in targets:
         path = SAMPLES / rel
         # 必须绕过缓存：命中缓存等于没做转换，证明不了「离线也能转换」。
-        cmd = [sys.executable, "-m", "xdoc", "read", str(path), "--format", "text",
+        cmd = [sys.executable, "-m", "docecho", "read", str(path), "--format", "text",
                "--no-cache", *extra]
         started = time.perf_counter()
         try:
@@ -415,7 +415,7 @@ def check_formats() -> list[dict]:
     path = SAMPLES / "docx" / "calibre_demo.docx"
     lengths = {}
     for fmt in ("markdown", "text", "json"):
-        res = run_xdoc(path, ReadOptions(format=fmt))
+        res = run_docecho(path, ReadOptions(format=fmt))
         lengths[fmt] = len(res.get("text", "")) if res.get("ok") else 0
     rows.append({"sample": path.relative_to(SAMPLES).as_posix(),
                  "lengths": lengths,
@@ -427,7 +427,7 @@ def check_mcp_surface() -> list[dict]:
     """MCP 暴露的工具必须只有一个（用户明确要求：单个 MCP 工具）。"""
     script = (
         "import asyncio, json;"
-        "from xdoc.mcp_server import build_server;"
+        "from docecho.mcp_server import build_server;"
         "s = build_server();"
         "tools = asyncio.run(s.list_tools());"
         "print(json.dumps([t.name for t in tools], ensure_ascii=False))"
@@ -443,7 +443,7 @@ def check_mcp_surface() -> list[dict]:
 
 def check_budget_continuation() -> list[dict]:
     """max_tokens + cursor 续读：不能丢内容，也不能重复卡死。"""
-    from xdoc.api import read_with_meta
+    from docecho.api import read_with_meta
     path = SAMPLES / "xlsx" / "microsoft_sample.xlsx"
     full, _ = read_with_meta(path, ReadOptions(format="text"))
     rows = []
@@ -473,7 +473,7 @@ def main() -> int:
     args = ap.parse_args()
 
     payload: dict = {"runs": args.runs, "quick": args.quick}
-    print("[1/7] 文本保真（xdoc vs anymd）…", flush=True)
+    print("[1/7] 文本保真（docecho vs anymd）…", flush=True)
     payload["fidelity"] = check_text_fidelity(args.runs, args.quick)
     print("[2/7] 结构可追溯…", flush=True)
     payload["traceability"] = check_traceability()

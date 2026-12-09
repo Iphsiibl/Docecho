@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from xdoc.api import read_document, read_with_meta
-from xdoc.errors import XdocError
-from xdoc.options import ReadOptions, SearchSpec
+from docecho.api import read_document, read_with_meta
+from docecho.errors import DocechoError
+from docecho.options import ReadOptions, SearchSpec
 
 
 def _write(tmp_path: Path, name: str, text: str) -> Path:
@@ -44,7 +44,7 @@ def test_search_regex_mode_and_invalid_regex(tmp_path):
     path = _write(tmp_path, "a.md", "alpha1\nbeta2\n")
     doc = _search(path, pattern=r"[a-z]+\d", regex=True)
     assert doc.meta["search"]["total"] == 2
-    with pytest.raises(XdocError):
+    with pytest.raises(DocechoError):
         _search(path, pattern="[unclosed", regex=True)
 
 
@@ -84,7 +84,7 @@ def test_search_across_directory_marks_source_file(tmp_path):
 def test_search_conflicts_with_outline(tmp_path):
     path = _write(tmp_path, "a.md", "# 标题\n\n内容\n")
     options = ReadOptions(outline=True, search=SearchSpec(pattern="内容"))
-    with pytest.raises(XdocError):
+    with pytest.raises(DocechoError):
         read_document(path, options)
 
 
@@ -92,7 +92,7 @@ def test_search_conflicts_with_outline_for_a_directory(tmp_path):
     # 目录也要报同一个错，而不是悄悄合并两种结果
     _write(tmp_path, "a.md", "# 标题\n\n内容\n")
     options = ReadOptions(outline=True, search=SearchSpec(pattern="内容"))
-    with pytest.raises(XdocError):
+    with pytest.raises(DocechoError):
         read_document(tmp_path, options)
 
 
@@ -101,7 +101,7 @@ def test_search_reuses_cache_and_does_not_poison_it(tmp_path):
     cache_dir = tmp_path / "cache"
     import os
 
-    os.environ["XDOC_CACHE_DIR"] = str(cache_dir)
+    os.environ["DOCECHO_CACHE_DIR"] = str(cache_dir)
     try:
         first = _search(path, pattern="alpha")
         assert first.meta["cache"] == "miss"
@@ -110,7 +110,7 @@ def test_search_reuses_cache_and_does_not_poison_it(tmp_path):
         assert second.meta["search"]["total"] == 1
         assert "beta" in second.text
     finally:
-        os.environ.pop("XDOC_CACHE_DIR", None)
+        os.environ.pop("DOCECHO_CACHE_DIR", None)
 
 
 def test_search_without_match_says_so(tmp_path):
@@ -122,5 +122,5 @@ def test_search_without_match_says_so(tmp_path):
 
 def test_search_empty_pattern_is_an_error(tmp_path):
     path = _write(tmp_path, "a.md", "内容\n")
-    with pytest.raises(XdocError):
+    with pytest.raises(DocechoError):
         _search(path, pattern="")

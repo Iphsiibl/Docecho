@@ -5,7 +5,7 @@
 
 ## 背景
 
-xdoc 给 Agent 的入口是 MCP 工具。第一版只暴露了 `read`，后来陆续要加的能力有：
+docecho 给 Agent 的入口是 MCP 工具。第一版只暴露了 `read`，后来陆续要加的能力有：
 先看结构（大纲）、按页取正文、只找关键词、读整个目录、限制 token 预算、继续读剩下的部分。
 
 每加一种能力就多一个工具（`outline` / `grep` / `read_dir` / `continue`）是很自然的想法。
@@ -27,7 +27,7 @@ xdoc 给 Agent 的入口是 MCP 工具。第一版只暴露了 `read`，后来�
 | 感知开关 | `ocr` / `asr` / `asr_model` / `tables` / `images` |
 | 渲染 | `front_matter` |
 
-CLI 侧**不做同样的收敛**：人用命令行时子命令更顺手，所以有 `xdoc read` 与 `xdoc grep`
+CLI 侧**不做同样的收敛**：人用命令行时子命令更顺手，所以有 `docecho read` 与 `docecho grep`
 两个子命令。但两者共用同一个读取入口，输出契约完全一致——CLI 只是同一个动作的另一种外壳。
 
 ## 后果

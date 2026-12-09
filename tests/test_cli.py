@@ -22,7 +22,7 @@ def run(*args: str, env_extra: dict[str, str] | None = None) -> subprocess.Compl
     if env_extra:
         env.update(env_extra)
     return subprocess.run(
-        [sys.executable, "-m", "xdoc", *args],
+        [sys.executable, "-m", "docecho", *args],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -79,7 +79,7 @@ def test_read_outline_flag(tmp_path):
     document.add_paragraph("正文内容很长，" * 50)
     document.save(path)
 
-    env_extra = {"XDOC_CACHE_DIR": str(tmp_path / "cache")}
+    env_extra = {"DOCECHO_CACHE_DIR": str(tmp_path / "cache")}
     full = run("read", str(path), env_extra=env_extra)
     brief = run("read", str(path), "--outline", env_extra=env_extra)
     assert brief.returncode == 0, brief.stderr
@@ -91,7 +91,7 @@ def test_read_outline_flag(tmp_path):
 def test_read_directory_merges_files(tmp_path):
     (tmp_path / "a.md").write_text("# 甲\n\n内容甲\n", encoding="utf-8")
     (tmp_path / "b.md").write_text("# 乙\n\n内容乙\n", encoding="utf-8")
-    proc = run("read", str(tmp_path), env_extra={"XDOC_CACHE_DIR": str(tmp_path / "cache")})
+    proc = run("read", str(tmp_path), env_extra={"DOCECHO_CACHE_DIR": str(tmp_path / "cache")})
     assert proc.returncode == 0, proc.stderr
     assert "kind: collection" in proc.stdout
     assert "file_count: 2" in proc.stdout
@@ -101,7 +101,7 @@ def test_read_directory_merges_files(tmp_path):
 
 def test_cache_commands(tmp_path):
     cache_dir = tmp_path / "cache"
-    env_extra = {"XDOC_CACHE_DIR": str(cache_dir)}
+    env_extra = {"DOCECHO_CACHE_DIR": str(cache_dir)}
     info = run("cache", "info", env_extra=env_extra)
     assert info.returncode == 0, info.stderr
     assert "缓存目录" in info.stdout
@@ -126,17 +126,17 @@ def test_doctor_runs():
 
 def test_demo_runs_with_bundled_examples(tmp_path):
     """demo 要能只靠内置示例跑起来（用户还没装插件、也没有样本）。"""
-    proc = run("demo", env_extra={"XDOC_CACHE_DIR": str(tmp_path / "cache")})
+    proc = run("demo", env_extra={"DOCECHO_CACHE_DIR": str(tmp_path / "cache")})
     assert proc.returncode == 0, proc.stderr
-    assert "xdoc demo" in proc.stdout
-    assert "xdoc 示例报告" in proc.stdout          # 内置 Markdown 示例
+    assert "docecho demo" in proc.stdout
+    assert "docecho 示例报告" in proc.stdout          # 内置 Markdown 示例
     assert "<!-- page 1 -->" in proc.stdout        # 内置 PDF 示例的页锚点
-    assert "xdoc setup" in proc.stdout             # 给出下一步
+    assert "docecho setup" in proc.stdout             # 给出下一步
 
 
 def test_demo_examples_are_packaged():
-    """示例文件必须跟着包走，否则装完 xdoc 就没有 demo 可跑。"""
-    from xdoc.demo import example_paths
+    """示例文件必须跟着包走，否则装完 docecho 就没有 demo 可跑。"""
+    from docecho.demo import example_paths
 
     names = {path.name for path in example_paths()}
     assert {"demo.md", "demo.pdf"} <= names
@@ -146,13 +146,13 @@ def test_setup_prints_mcp_snippet_without_touching_files():
     """setup 只打印：不能改用户的 MCP 配置文件。"""
     proc = run("setup")
     assert proc.returncode == 0, proc.stderr
-    assert "claude mcp add xdoc" in proc.stdout
+    assert "claude mcp add docecho" in proc.stdout
     assert "mcpServers" in proc.stdout
     assert "只打印" in proc.stdout
 
 
 def test_setup_config_path_points_at_claude_desktop():
-    from xdoc.setup import claude_desktop_config_path, server_command
+    from docecho.setup import claude_desktop_config_path, server_command
 
     path = claude_desktop_config_path()
     assert path.name == "claude_desktop_config.json"
@@ -163,7 +163,7 @@ def test_setup_config_path_points_at_claude_desktop():
 
 def test_read_accepts_asr_language(tmp_path):
     """--asr-language 要能传到 ReadOptions（CLI 侧不再藏着一个转不出来的选项）。"""
-    from xdoc.cli import build_parser
+    from docecho.cli import build_parser
 
     args = build_parser().parse_args(["read", "a.wav", "--asr-language", "zh"])
     assert args.asr_language == "zh"
@@ -185,7 +185,7 @@ def test_read_survives_non_utf8_console_encoding(tmp_path):
     env["PYTHONIOENCODING"] = "cp1252"
     env["PYTHONPATH"] = str(ROOT / "src")
     proc = subprocess.run(
-        [sys.executable, "-m", "xdoc", "read", str(path), "--format", "text"],
+        [sys.executable, "-m", "docecho", "read", str(path), "--format", "text"],
         capture_output=True,
         env=env,
         cwd=str(ROOT),

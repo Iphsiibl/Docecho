@@ -91,7 +91,7 @@ def ffmpeg() -> str | None:
     found = shutil.which("ffmpeg")
     if found:
         return found
-    local = Path.home() / ".local" / "share" / "xdoc" / "plugins" / "media" / "ffmpeg.exe"
+    local = Path.home() / ".local" / "share" / "docecho" / "plugins" / "media" / "ffmpeg.exe"
     return str(local) if local.exists() else None
 
 
@@ -443,7 +443,7 @@ def gen_truncated() -> None:
     raw = src.read_bytes()
     path.write_bytes(raw[: int(len(raw) * 0.3)])
     record("extra/pdf/xt_truncated.pdf", "pdf",
-           "被截断的 PDF：MuPDF 会尝试修复；xdoc 不该崩（读到多少算多少）",
+           "被截断的 PDF：MuPDF 会尝试修复；docecho 不该崩（读到多少算多少）",
            {"must_contain": [], "must_not_contain": []})
 
 

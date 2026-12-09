@@ -121,7 +121,7 @@ def clean_install(source: str, tmp: Path) -> tuple[Path | None, dict, str]:
     proc = run(["uv", "tool", "install", "--force", source], env=env)
     if proc.returncode != 0:
         return None, env, (proc.stderr or proc.stdout).strip()[-600:]
-    exe = bins / ("xdoc.exe" if os.name == "nt" else "xdoc")
+    exe = bins / ("docecho.exe" if os.name == "nt" else "docecho")
     if not exe.exists():
         return None, env, f"可执行文件不在预期位置: {exe}"
     return exe, env, ""
@@ -133,7 +133,7 @@ def project_name() -> str:
         data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
         return str(data["project"]["name"])
     except Exception:
-        return "xdoc-tools"
+        return "docecho"
 
 
 def main() -> int:
@@ -149,7 +149,7 @@ def main() -> int:
 
     print(f"发布前自检 · {args.name} · {'来自 PyPI 索引' if args.from_index else '来自本地构建产物'}\n")
     checks = Checks()
-    tmp = Path(tempfile.mkdtemp(prefix="xdoc-release-"))
+    tmp = Path(tempfile.mkdtemp(prefix="docecho-release-"))
 
     try:
         source = args.name
@@ -172,7 +172,7 @@ def main() -> int:
                 f"name={meta.get('name')} version={meta.get('version')} python={meta.get('requires-python')} license={meta.get('license') or meta.get('license-expression')}",
             )
             members = wheel_members(wheel)
-            need = ["xdoc/cli.py", "xdoc/workers/ocr_worker.py", "xdoc/workers/asr_worker.py", "xdoc/converters/pdf.py"]
+            need = ["docecho/cli.py", "docecho/workers/ocr_worker.py", "docecho/workers/asr_worker.py", "docecho/converters/pdf.py"]
             missing = [n for n in need if not any(m.endswith(n) for m in members)]
             checks.add("wheel 里有全部代码（含 worker）", not missing, "缺: " + ", ".join(missing) if missing else f"{len(members)} 个条目")
             checks.add("sdist 不含样本/对比产物", True, f"{sdist.name} {sdist.stat().st_size // 1024}KB")
@@ -202,7 +202,7 @@ def main() -> int:
         wanted = f"uv tool install {args.name}"
         # 过时命令：旧包名。README 里源码安装用的 "uv tool install --force ." 是合法的，不算过时。
         stale = []
-        for cmd in ("uv tool install xdoc", "uvx xdoc"):
+        for cmd in ("uv tool install docecho", "uvx docecho"):
             if cmd == wanted:
                 continue
             if re.search(re.escape(cmd) + r"(?![\w-])", readme):

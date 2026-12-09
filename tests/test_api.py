@@ -7,9 +7,9 @@ import json
 import pytest
 from conftest import require, sample
 
-from xdoc.api import read, read_document, read_with_meta
-from xdoc.errors import XdocError
-from xdoc.options import ReadOptions, apply_budget
+from docecho.api import read, read_document, read_with_meta
+from docecho.errors import DocechoError
+from docecho.options import ReadOptions, apply_budget
 
 
 def test_read_markdown_has_front_matter():
@@ -34,13 +34,13 @@ def test_read_text_format():
     assert "[" in out  # [page 1] 之类的可追溯标记
 
 
-def test_missing_file_raises_xdoc_error():
-    with pytest.raises(XdocError):
+def test_missing_file_raises_docecho_error():
+    with pytest.raises(DocechoError):
         read_document("C:/definitely/not/here.docx", ReadOptions())
 
 
-def test_empty_directory_raises_xdoc_error(tmp_path):
-    with pytest.raises(XdocError):
+def test_empty_directory_raises_docecho_error(tmp_path):
+    with pytest.raises(DocechoError):
         read_document(tmp_path, ReadOptions())
 
 

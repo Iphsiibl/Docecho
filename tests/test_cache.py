@@ -7,16 +7,16 @@ from pathlib import Path
 import pytest
 
 from conftest import require, sample
-from xdoc.api import read_document
-from xdoc.cache import cache_key, cache_root, clear, usage
-from xdoc.options import ReadOptions
+from docecho.api import read_document
+from docecho.cache import cache_key, cache_root, clear, usage
+from docecho.options import ReadOptions
 
 
 @pytest.fixture()
 def isolated_cache(tmp_path, monkeypatch):
     """把缓存挪到临时目录，别碰用户机器上的真实缓存。"""
     root = tmp_path / "cache"
-    monkeypatch.setenv("XDOC_CACHE_DIR", str(root))
+    monkeypatch.setenv("DOCECHO_CACHE_DIR", str(root))
     return root
 
 
@@ -123,7 +123,7 @@ def test_pdf_base_parse_is_reused_after_installing_ocr(tmp_path, isolated_cache,
     options = ReadOptions(plugin_dir=str(plugin_dir))
 
     calls: list[str] = []
-    import xdoc.api as api
+    import docecho.api as api
 
     real_convert = api.convert
 

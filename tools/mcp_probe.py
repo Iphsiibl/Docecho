@@ -1,4 +1,4 @@
-"""探针：用官方 MCP 客户端连上 xdoc serve，看 Agent 实际看到的工具 schema。
+"""探针：用官方 MCP 客户端连上 docecho serve，看 Agent 实际看到的工具 schema。
 
 用法：uv run --extra dev python tools/mcp_probe.py
 """
@@ -19,7 +19,7 @@ async def main() -> None:
 
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "xdoc.mcp_server"],
+        args=["-m", "docecho.mcp_server"],
         env=None,
         cwd=str(ROOT),
     )

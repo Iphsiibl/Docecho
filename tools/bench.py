@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""基准测试：按功能逐项测 xdoc 的速度与准确度。
+"""基准测试：按功能逐项测 docecho 的速度与准确度。
 
 为什么要自己写（而不是只用 tools/acceptance.py）：
 - acceptance.py 面向「验收」（指标是否达标），它不产出可比较的基线；
@@ -44,7 +44,7 @@ DOCS = ROOT / "docs" / "tune"
 # 2) 缓存键里没有代码版本——改了代码但缓存没清，测到的就是旧结果（踩过这个坑）。
 CACHE_DIR = DOCS / ".cache"
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
-os.environ["XDOC_CACHE_DIR"] = str(CACHE_DIR)
+os.environ["DOCECHO_CACHE_DIR"] = str(CACHE_DIR)
 
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools"))
@@ -67,7 +67,7 @@ class Sample:
 
 
 def load_samples() -> list[Sample]:
-    from xdoc.detect import EXT_KINDS
+    from docecho.detect import EXT_KINDS
 
     out: list[Sample] = []
     for source, manifest in (("public", SAMPLES / "manifest.json"),
@@ -109,7 +109,7 @@ def token_precision(reference: str, candidate: str) -> float:
 
 
 def reference_text(sample: Sample) -> str:
-    """独立抽一份参考文本：只用「最原始」的方式读，不经过 xdoc。"""
+    """独立抽一份参考文本：只用「最原始」的方式读，不经过 docecho。"""
     suffix = sample.path.suffix.lower()
     fn = REF.get(suffix.lstrip("."))
     if fn is None:
@@ -202,7 +202,7 @@ def median_times(fn, runs: int) -> tuple[float, list[float]]:
 
 def cli_read(path: Path, *args: str) -> tuple[int, str, float]:
     """跑一次 CLI（真实用户路径：全新进程 + 导入 + 解析 + 渲染）。"""
-    cmd = [sys.executable, "-m", "xdoc", "read", str(path), "-q", *args]
+    cmd = [sys.executable, "-m", "docecho", "read", str(path), "-q", *args]
     started = time.perf_counter()
     proc = subprocess.run(cmd, capture_output=True, cwd=str(ROOT),
                           encoding="utf-8", errors="replace")
@@ -211,7 +211,7 @@ def cli_read(path: Path, *args: str) -> tuple[int, str, float]:
 
 # ------------------------------------------------------------------ 各阶段
 def stage_detect(samples: list[Sample]) -> list[dict]:
-    from xdoc.detect import detect_kind
+    from docecho.detect import detect_kind
 
     rows = []
     for sample in samples:
@@ -239,8 +239,8 @@ def stage_detect(samples: list[Sample]) -> list[dict]:
 
 def stage_parse(samples: list[Sample], runs: int, kinds: list[str]) -> list[dict]:
     """冷解析：每个样本跑 N 次取中位数，同时算准确度。"""
-    from xdoc.api import read_with_meta
-    from xdoc.options import ReadOptions
+    from docecho.api import read_with_meta
+    from docecho.options import ReadOptions
 
     rows = []
     for sample in samples:
@@ -315,8 +315,8 @@ def stage_cli(samples: list[Sample], kinds: list[str]) -> list[dict]:
 
 def stage_pdf_options(samples: list[Sample], runs: int) -> list[dict]:
     """PDF 的几个开关各跑一遍：速度差多少、结果差多少。"""
-    from xdoc.api import read_with_meta
-    from xdoc.options import ReadOptions
+    from docecho.api import read_with_meta
+    from docecho.options import ReadOptions
 
     variants = {
         "default": {},
@@ -361,8 +361,8 @@ def stage_pdf_options(samples: list[Sample], runs: int) -> list[dict]:
 
 def stage_render(samples: list[Sample]) -> list[dict]:
     """三种输出格式：内容是否一致、耗时如何。"""
-    from xdoc.api import read_with_meta
-    from xdoc.options import ReadOptions
+    from docecho.api import read_with_meta
+    from docecho.options import ReadOptions
 
     rows = []
     for sample in samples:
@@ -412,8 +412,8 @@ def stage_render(samples: list[Sample]) -> list[dict]:
 
 def stage_budget(samples: list[Sample]) -> list[dict]:
     """max_tokens + cursor 续读：覆盖率必须够，且不能重复。"""
-    from xdoc.api import read_with_meta
-    from xdoc.options import ReadOptions
+    from docecho.api import read_with_meta
+    from docecho.options import ReadOptions
 
     rows = []
     for sample in samples:
@@ -457,8 +457,8 @@ def stage_budget(samples: list[Sample]) -> list[dict]:
 
 def stage_outline(samples: list[Sample]) -> list[dict]:
     """outline / toc：结构视图要小，标题要准。"""
-    from xdoc.api import read_document
-    from xdoc.options import ReadOptions
+    from docecho.api import read_document
+    from docecho.options import ReadOptions
 
     rows = []
     for sample in samples:
@@ -487,16 +487,16 @@ def stage_outline(samples: list[Sample]) -> list[dict]:
 def stage_search(samples: list[Sample]) -> list[dict]:
     """检索：命中数与准确率要对得上。
 
-    口径说明：xdoc 的检索是**按行**报的（一行里出现 5 次只算 1 处命中），
+    口径说明：docecho 的检索是**按行**报的（一行里出现 5 次只算 1 处命中），
     所以不能直接拿「参考文本里该词出现几次」去比——那是两种计数。
     这里同时记三个数：
       expected_occurrences  参考文本里该模式的**出现次数**
-      actual_occurrences    xdoc 输出里该模式的**出现次数**（内容对不对）
-      total_hits            xdoc 检索自己报的命中行数
+      actual_occurrences    docecho 输出里该模式的**出现次数**（内容对不对）
+      total_hits            docecho 检索自己报的命中行数
     前两个相等 → 内容没丢；第三个是功能本身的计数口径。
     """
-    from xdoc.api import read_document
-    from xdoc.options import ReadOptions, SearchSpec
+    from docecho.api import read_document
+    from docecho.options import ReadOptions, SearchSpec
 
     rows = []
     for sample in samples:
@@ -541,8 +541,8 @@ def stage_search(samples: list[Sample]) -> list[dict]:
 
 def stage_cache(samples: list[Sample]) -> list[dict]:
     """缓存：命中要快，键要正确（选项变了必须失效）。"""
-    from xdoc.api import read_document
-    from xdoc.options import ReadOptions
+    from docecho.api import read_document
+    from docecho.options import ReadOptions
 
     rows = []
     for sample in samples:
@@ -582,8 +582,8 @@ def stage_cache(samples: list[Sample]) -> list[dict]:
 
 def stage_collection(runs: int) -> list[dict]:
     """目录模式：并行 vs 串行，输出一致吗，快多少。"""
-    from xdoc.api import read_document
-    from xdoc.options import ReadOptions
+    from docecho.api import read_document
+    from docecho.options import ReadOptions
 
     root = SAMPLES / "extra" / "dirs" / "mixed"
     if not root.exists():
@@ -592,14 +592,14 @@ def stage_collection(runs: int) -> list[dict]:
     # 预热：第一次读会把 docx/pptx/openpyxl/bs4 这些转换器都导入一遍
     # （约 1 秒），不预热的话第一次测量会把这笔开销算进去。
     read_document(root, ReadOptions(use_cache=False))
-    os.environ["XDOC_NO_PARALLEL"] = "1"
+    os.environ["DOCECHO_NO_PARALLEL"] = "1"
     try:
         t0 = time.perf_counter()
         serial = read_document(root, ReadOptions(use_cache=False))
         serial_s = time.perf_counter() - t0
         serial_text = serial.text
     finally:
-        os.environ.pop("XDOC_NO_PARALLEL", None)
+        os.environ.pop("DOCECHO_NO_PARALLEL", None)
     t0 = time.perf_counter()
     parallel = read_document(root, ReadOptions(use_cache=False))
     parallel_s = time.perf_counter() - t0
@@ -617,8 +617,8 @@ def stage_collection(runs: int) -> list[dict]:
 
 def stage_av(samples: list[Sample]) -> list[dict]:
     """OCR 与 ASR：慢，但准确度是卖点，必须测。"""
-    from xdoc.api import read_document
-    from xdoc.options import ReadOptions
+    from docecho.api import read_document
+    from docecho.options import ReadOptions
 
     rows = []
     for sample in samples:
@@ -668,8 +668,8 @@ def stage_av(samples: list[Sample]) -> list[dict]:
 
 def stage_errors(samples: list[Sample]) -> list[dict]:
     """边界与错误处理：不该崩，不该静默。"""
-    from xdoc.api import read_document
-    from xdoc.options import ReadOptions
+    from docecho.api import read_document
+    from docecho.options import ReadOptions
 
     rows = []
     for sample in samples:
@@ -695,7 +695,7 @@ def stage_mcp() -> list[dict]:
     """MCP 表面：工具必须只有一个，且能真读。"""
     script = (
         "import asyncio, json;"
-        "from xdoc.mcp_server import build_server;"
+        "from docecho.mcp_server import build_server;"
         "s = build_server();"
         "tools = asyncio.run(s.list_tools());"
         "print(json.dumps([t.name for t in tools], ensure_ascii=False))"
@@ -714,7 +714,7 @@ def stage_mcp() -> list[dict]:
 
 # ------------------------------------------------------------------ 报告
 def markdown_report(payload: dict) -> str:
-    lines = ["# xdoc 基准测试报告", ""]
+    lines = ["# docecho 基准测试报告", ""]
     meta = payload.get("meta", {})
     lines.append(f"- 标签：`{meta.get('label')}`")
     lines.append(f"- 样本数：{meta.get('sample_count')}（公开 {meta.get('public_count')} "

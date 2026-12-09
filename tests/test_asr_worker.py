@@ -6,11 +6,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-WORKER = ROOT / "src" / "xdoc" / "workers" / "asr_worker.py"
+WORKER = ROOT / "src" / "docecho" / "workers" / "asr_worker.py"
 
 
 def _load_worker():
-    spec = importlib.util.spec_from_file_location("xdoc_asr_worker", WORKER)
+    spec = importlib.util.spec_from_file_location("docecho_asr_worker", WORKER)
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     spec.loader.exec_module(module)

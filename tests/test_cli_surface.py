@@ -1,7 +1,7 @@
 """CLI 表面测试：子命令、参数别名、插件命令。"""
 from __future__ import annotations
 
-from xdoc.cli import build_parser
+from docecho.cli import build_parser
 
 
 def test_parser_has_expected_commands():

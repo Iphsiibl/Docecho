@@ -1,4 +1,4 @@
-# xdoc 使用手册
+# docecho 使用手册
 
 > 把 **PDF / 图片 / 音频 / 视频 / Office / 富文本** 忠实转成文本，让 Agent（或你自己）直接读、直接引用。
 >
@@ -10,14 +10,14 @@
 ## 0. 30 秒上手
 
 ```bash
-uv tool install xdoc-tools    # 装一次
-xdoc demo                 # 用内置示例跑一遍（不用准备样本）
-xdoc doctor                 # 自检：应打印「核心依赖齐全，基础能力可用。」
-xdoc read report.pdf        # 读一个 PDF，输出 Markdown
-xdoc setup                  # 体检 + 打印接给 Agent 的方法（只读，不改你的文件）
+uv tool install docecho    # 装一次
+docecho demo                 # 用内置示例跑一遍（不用准备样本）
+docecho doctor                 # 自检：应打印「核心依赖齐全，基础能力可用。」
+docecho read report.pdf        # 读一个 PDF，输出 Markdown
+docecho setup                  # 体检 + 打印接给 Agent 的方法（只读，不改你的文件）
 ```
 
-给 Agent 用：把 xdoc 注册成 MCP 服务（见 [§2.2](#22-mcp给-agent)），Agent 就会多出一个 `read` 工具。
+给 Agent 用：把 docecho 注册成 MCP 服务（见 [§2.2](#22-mcp给-agent)），Agent 就会多出一个 `read` 工具。
 
 ---
 
@@ -27,27 +27,27 @@ xdoc setup                  # 体检 + 打印接给 Agent 的方法（只读，�
 
 | 场景 | 命令 | 说明 |
 | --- | --- | --- |
-| 长期用（推荐） | `uv tool install xdoc-tools` | 装到 `~/.local/bin/xdoc.exe`（Windows）/ `~/.local/bin/xdoc` |
-| 临时用一次 | `uvx xdoc-tools read file.pdf` | 不想安装，uv 会临时拉起 |
-| 从源码（开发者） | 仓库根目录执行 `uv sync` 后 `uv run xdoc …`；或 `uv tool install --force .` | `uv tool install --force .` 会覆盖已装的 xdoc |
+| 长期用（推荐） | `uv tool install docecho` | 装到 `~/.local/bin/docecho.exe`（Windows）/ `~/.local/bin/docecho` |
+| 临时用一次 | `uvx docecho read file.pdf` | 不想安装，uv 会临时拉起 |
+| 从源码（开发者） | 仓库根目录执行 `uv sync` 后 `uv run docecho …`；或 `uv tool install --force .` | `uv tool install --force .` 会覆盖已装的 docecho |
 
 > `uv` 没有的话：`pip install uv`，或从 <https://docs.astral.sh/uv/getting-started/installation/> 取对应平台的安装命令。
 
-### 1.2 自检：`xdoc doctor`
+### 1.2 自检：`docecho doctor`
 
 ```bash
-xdoc doctor
+docecho doctor
 ```
 
 输出分六段：
 
 | 段 | 内容 | 缺失怎么办 |
 | --- | --- | --- |
-| **核心依赖** | `pymupdf`(PDF)、`docx`(DOCX)、`pptx`(PPTX)、`openpyxl`(XLSX)、`bs4`(HTML)、`markdownify`(HTML→MD)、`mcp`(MCP 服务) | 全部随包安装；若显示 `[缺失]`，重装一次 **xdoc-tools**（`uv tool install --force xdoc-tools`）。**核心依赖有缺失时 doctor 返回 exit 1** |
-| **外部工具（可选）** | LibreOffice（旧版 `.doc/.ppt/.xls`）、ffmpeg（视频抽帧） | 缺失只影响对应格式；ffmpeg 缺失会直接给出 `xdoc plugin add media` |
+| **核心依赖** | `pymupdf`(PDF)、`docx`(DOCX)、`pptx`(PPTX)、`openpyxl`(XLSX)、`bs4`(HTML)、`markdownify`(HTML→MD)、`mcp`(MCP 服务) | 全部随包安装；若显示 `[缺失]`，重装一次 **docecho**（`uv tool install --force docecho`）。**核心依赖有缺失时 doctor 返回 exit 1** |
+| **外部工具（可选）** | LibreOffice（旧版 `.doc/.ppt/.xls`）、ffmpeg（视频抽帧） | 缺失只影响对应格式；ffmpeg 缺失会直接给出 `docecho plugin add media` |
 | **插件（可选）** | `ocr` / `asr` / `asr-zh` / `media` 的安装状态、估计体积与**实际磁盘占用** | 按需安装，见 [§4](#4-插件按需下载随插随用可卸载) |
-| **命令是否可用** | 当前 shell 里 `xdoc` 能不能直接敲 | 不在 PATH 时会告诉你可执行文件在哪个目录，或让你用 `python -m xdoc.cli` |
-| **解析缓存** | 缓存目录、条目数、占用，以及「分两层存」的说明 | 太大就 `xdoc cache clear`（见 [§3.7](#37-解析缓存重复读几乎瞬时)） |
+| **命令是否可用** | 当前 shell 里 `docecho` 能不能直接敲 | 不在 PATH 时会告诉你可执行文件在哪个目录，或让你用 `python -m docecho.cli` |
+| **解析缓存** | 缓存目录、条目数、占用，以及「分两层存」的说明 | 太大就 `docecho cache clear`（见 [§3.7](#37-解析缓存重复读几乎瞬时)） |
 | **终端编码** | 当前终端是不是 UTF-8 | 不是就换 UTF-8 终端，或在 Windows 上 `chcp 65001`（见 [§1.3](#13-windows-注意事项)） |
 
 结尾会明确告诉你结论：`核心依赖齐全，基础能力可用。`
@@ -56,16 +56,16 @@ xdoc doctor
 
 - **中文输出**：已内置修复（自动切 UTF-8 控制台代码页 + 流编码降级），中文文档直接输出不会崩。若终端仍显示异常，用 `-o out.md` 写文件再打开。
 - **PATH**：`uv tool install` 装到 `%USERPROFILE%\.local\bin`。如果 MCP 客户端不解析 PATH，配置里写绝对路径（见 §2.2）。
-- **旧版 Office**：需要本机装 LibreOffice，`doctor` 会告诉你路径；它不在 PATH 也没关系，xdoc 会自己找。
+- **旧版 Office**：需要本机装 LibreOffice，`doctor` 会告诉你路径；它不在 PATH 也没关系，docecho 会自己找。
 
-### 1.4 第一次用：`xdoc demo` 与 `xdoc setup`
+### 1.4 第一次用：`docecho demo` 与 `docecho setup`
 
 | 命令 | 做什么 | 会不会改你的文件 |
 | --- | --- | --- |
-| `xdoc demo` | 用随包附带的示例（一个 Markdown + 一个 PDF）跑一遍：全文、结构视图（`--outline`）、检索三种看法都演给你看；示例会复制到临时目录，你可以直接改着玩 | 不会（只写临时目录） |
-| `xdoc setup` | 体检（依赖、插件、缓存、命令是否可用）+ 打印接给 Agent 的方法：Claude Code 一行命令、Claude Desktop 的配置路径与 JSON 片段 | **不会**（只打印，不写任何配置文件） |
+| `docecho demo` | 用随包附带的示例（一个 Markdown + 一个 PDF）跑一遍：全文、结构视图（`--outline`）、检索三种看法都演给你看；示例会复制到临时目录，你可以直接改着玩 | 不会（只写临时目录） |
+| `docecho setup` | 体检（依赖、插件、缓存、命令是否可用）+ 打印接给 Agent 的方法：Claude Code 一行命令、Claude Desktop 的配置路径与 JSON 片段 | **不会**（只打印，不写任何配置文件） |
 
-`xdoc setup` 故意只打印：MCP 配置要写进 Claude 自己的配置文件，那一步由你决定。
+`docecho setup` 故意只打印：MCP 配置要写进 Claude 自己的配置文件，那一步由你决定。
 
 ---
 
@@ -76,18 +76,18 @@ CLI 与 MCP **共用同一个内核**（`api.read_document`），同一个文件
 ### 2.1 CLI
 
 ```bash
-xdoc read <path> [选项]
-xdoc grep <pattern> <path> [选项]   # 检索：只给出命中的位置与片段
-xdoc plugin list | add <name> | remove <name>
-xdoc cache info | clear          # 解析缓存：看占用 / 清空
-xdoc demo                       # 用内置示例跑一遍（Markdown + PDF）
-xdoc setup                      # 体检 + 打印接给 Agent 的方法（只读）
-xdoc doctor
-xdoc serve                     # 以 stdio 方式启动 MCP 服务
-xdoc --version
+docecho read <path> [选项]
+docecho grep <pattern> <path> [选项]   # 检索：只给出命中的位置与片段
+docecho plugin list | add <name> | remove <name>
+docecho cache info | clear          # 解析缓存：看占用 / 清空
+docecho demo                       # 用内置示例跑一遍（Markdown + PDF）
+docecho setup                      # 体检 + 打印接给 Agent 的方法（只读）
+docecho doctor
+docecho serve                     # 以 stdio 方式启动 MCP 服务
+docecho --version
 ```
 
-`xdoc read` 的全部选项：
+`docecho read` 的全部选项：
 
 | 选项 | 取值 | 默认 | 说明 |
 | --- | --- | --- | --- |
@@ -110,7 +110,7 @@ xdoc --version
 
 `path` 可以是**目录**：会把目录里所有能读的文件合并成一份文档（锚点带文件名，见 §3.2）。
 
-`xdoc grep` 的选项（在 `xdoc read` 的选项之外多这几个）：
+`docecho grep` 的选项（在 `docecho read` 的选项之外多这几个）：
 
 | 选项 | 取值 | 默认 | 说明 |
 | --- | --- | --- | --- |
@@ -124,26 +124,26 @@ xdoc --version
 常用例子：
 
 ```bash
-xdoc read report.pdf                          # Markdown
-xdoc read data.xlsx --format json             # 结构化 JSON
-xdoc read book.pdf --outline                  # 只要结构（标题+锚点），先不取正文
-xdoc read book.pdf --max-tokens 8000          # 超长自动截断，给出 next_cursor
-xdoc read book.pdf --cursor <next_cursor>     # 续读
-xdoc read slides.pptx --pages 1-5,8           # 只看第 1–5 页和第 8 页
-xdoc read ./docs --outline                   # 读整个目录：合并成一份
-xdoc read paper.pdf --tables on               # 强制逐页表格识别
-xdoc read scan.pdf --ocr on                   # 强制 OCR（扫描件）
-xdoc read talk.mp3 --asr zh --asr-model small # 中文转写
-xdoc read talk.mp3 --asr-language zh           # 指定转写语言
-xdoc grep "Transformer" paper.pdf             # 只找命中位置，不给全文
-xdoc grep "参考文献" ./docs --context 1        # 在整个目录里检索，带上下文行
-xdoc demo                                      # 用内置示例跑一遍
-xdoc setup                                     # 打印接给 Agent 的方法
+docecho read report.pdf                          # Markdown
+docecho read data.xlsx --format json             # 结构化 JSON
+docecho read book.pdf --outline                  # 只要结构（标题+锚点），先不取正文
+docecho read book.pdf --max-tokens 8000          # 超长自动截断，给出 next_cursor
+docecho read book.pdf --cursor <next_cursor>     # 续读
+docecho read slides.pptx --pages 1-5,8           # 只看第 1–5 页和第 8 页
+docecho read ./docs --outline                   # 读整个目录：合并成一份
+docecho read paper.pdf --tables on               # 强制逐页表格识别
+docecho read scan.pdf --ocr on                   # 强制 OCR（扫描件）
+docecho read talk.mp3 --asr zh --asr-model small # 中文转写
+docecho read talk.mp3 --asr-language zh           # 指定转写语言
+docecho grep "Transformer" paper.pdf             # 只找命中位置，不给全文
+docecho grep "参考文献" ./docs --context 1        # 在整个目录里检索，带上下文行
+docecho demo                                      # 用内置示例跑一遍
+docecho setup                                     # 打印接给 Agent 的方法
 ```
 
 ### 2.2 MCP（给 Agent）
 
-xdoc 只暴露**一个工具** `read`（用户明确要求的「一个入口」）。
+docecho 只暴露**一个工具** `read`（用户明确要求的「一个入口」）。
 
 **OpenCode / Claude Desktop / Cursor 通用形状**（键名按你的客户端调整）：
 
@@ -151,9 +151,9 @@ xdoc 只暴露**一个工具** `read`（用户明确要求的「一个入口」�
 {
   "mcp": {
     "servers": {
-      "xdoc": {
+      "docecho": {
         "type": "local",
-        "command": ["xdoc", "serve"]
+        "command": ["docecho", "serve"]
       }
     }
   }
@@ -163,7 +163,7 @@ xdoc 只暴露**一个工具** `read`（用户明确要求的「一个入口」�
 Windows 上客户端不解析 PATH 时写绝对路径：
 
 ```jsonc
-"command": ["C:\\Users\\<你的用户名>\\.local\\bin\\xdoc.exe", "serve"]
+"command": ["C:\\Users\\<你的用户名>\\.local\\bin\\docecho.exe", "serve"]
 ```
 
 `read` 工具的参数（每个参数在 schema 里都带 `description` 和取值枚举，Agent 不需要猜）：
@@ -202,13 +202,13 @@ Windows 上客户端不解析 PATH 时写绝对路径：
 3. `read(path, grep="关键词")` —— 只取命中处的片段（整篇里只有几处相关时最省）；
 4. `read(path, cursor="…")` —— 内容仍太长时按游标续读。
 
-**让 Agent 主动用它**：仓库自带 `skills/xdoc-read/SKILL.md`，复制到 `~/.agents/skills/xdoc-read/`（或 `~/.claude/skills/`）即可；它告诉 Agent 什么时候该用这个工具、怎么按锚点引用原文。
+**让 Agent 主动用它**：仓库自带 `skills/docecho-read/SKILL.md`，复制到 `~/.agents/skills/docecho-read/`（或 `~/.claude/skills/`）即可；它告诉 Agent 什么时候该用这个工具、怎么按锚点引用原文。
 
 ---
 
 ## 3. 输出契约
 
-xdoc 的价值不在「能读」，在**读出来的东西可核对、可引用**。三件事保证这点：
+docecho 的价值不在「能读」，在**读出来的东西可核对、可引用**。三件事保证这点：
 
 ### 3.1 front-matter 元数据头
 
@@ -223,7 +223,7 @@ pages: 12
 tables_mode: auto
 sha256: 3df79d34…（原文件指纹）
 bytes: 13264
-assets_root: C:\Users\me\.local\share\xdoc\assets
+assets_root: C:\Users\me\.local\share\docecho\assets
 ---
 ```
 
@@ -284,7 +284,7 @@ assets_root: C:\Users\me\.local\share\xdoc\assets
     "tables": 5,
     "sha256": "269329fc…",
     "bytes": 1311881,
-    "assets_root": "C:\\Users\\me\\.local\\share\\xdoc\\assets",
+    "assets_root": "C:\\Users\\me\\.local\\share\\docecho\\assets",
     "truncated": true,
     "next_cursor": "MDoxMDow"
   },
@@ -310,10 +310,10 @@ assets_root: C:\Users\me\.local\share\xdoc\assets
 
 ### 3.4 截断与续读（长文档必读）
 
-给 `max_tokens` 后，xdoc 会**截断而不是硬塞**，并在 front-matter 给出续读游标：
+给 `max_tokens` 后，docecho 会**截断而不是硬塞**，并在 front-matter 给出续读游标：
 
 ```bash
-xdoc read book.pdf --max-tokens 8000
+docecho read book.pdf --max-tokens 8000
 # ---
 # truncated: true
 # next_cursor: eyJzZWN0aW9uIjoyLCJibG9jayI6Nywib2Zmc2V0IjoxMjM0fQ
@@ -323,7 +323,7 @@ xdoc read book.pdf --max-tokens 8000
 把 `next_cursor` 原样传回去继续读：
 
 ```bash
-xdoc read book.pdf --max-tokens 8000 --cursor eyJzZWN0aW9uIjoy…
+docecho read book.pdf --max-tokens 8000 --cursor eyJzZWN0aW9uIjoy…
 ```
 
 规则（实测覆盖长文不丢内容）：
@@ -338,7 +338,7 @@ xdoc read book.pdf --max-tokens 8000 --cursor eyJzZWN0aW9uIjoy…
 长文档最省 token 的做法不是加预算，而是**先不看正文**：
 
 ```bash
-xdoc read zh_wiki_python.pdf --outline
+docecho read zh_wiki_python.pdf --outline
 # ---
 # outline: true
 # ---
@@ -357,7 +357,7 @@ MCP 侧对应参数 `outline=true`（`read(path, outline=true)`）。
 ### 3.6 读目录：一次拿一批文件
 
 ```bash
-xdoc read ./docs --outline
+docecho read ./docs --outline
 ```
 
 - 目录里所有能读的文件（PDF/Office/HTML/文本/图片/音视频…）合并成**一份**文档；
@@ -371,20 +371,20 @@ xdoc read ./docs --outline
 - **目录会并行解析**：一个目录里有多个要解析的文件时，用进程池同时解析（每个文件一个进程），
   比一个一个读快。实测 7 个 PDF 的目录：串行 19.1s → 并行 13.8s（1.4×）。
   PyMuPDF 不释放线程锁，所以用进程而不是线程；已经命中缓存的文件不占进程。
-  不想并行时设环境变量 `XDOC_NO_PARALLEL=1`。
+  不想并行时设环境变量 `DOCECHO_NO_PARALLEL=1`。
 
 ### 3.7 解析缓存（重复读几乎瞬时）
 
 第一次读某个文件会解析并把结果缓存起来，之后同样的读法直接命中：
 
 ```bash
-xdoc read paper.pdf --tables on     # 第一次：解析（约 2.5s）
-xdoc read paper.pdf --tables on     # 第二次：命中缓存（约 0.02s）
-xdoc cache info                     # 看缓存目录、条目数、占用
-xdoc cache clear                    # 清空
+docecho read paper.pdf --tables on     # 第一次：解析（约 2.5s）
+docecho read paper.pdf --tables on     # 第二次：命中缓存（约 0.02s）
+docecho cache info                     # 看缓存目录、条目数、占用
+docecho cache clear                    # 清空
 ```
 
-- 缓存键 = **文件内容 sha256** + 影响解析结果的选项（`tables` / `ocr` / `asr` / `images` …）+ xdoc 版本 + **与这份文件真正相关的插件**。
+- 缓存键 = **文件内容 sha256** + 影响解析结果的选项（`tables` / `ocr` / `asr` / `images` …）+ docecho 版本 + **与这份文件真正相关的插件**。
   文件改了或选项变了就自动重新解析，不会读到过期结果。
 - **插件按需进键**：只有可能影响这类文档的插件才算数——
   PDF / 图片只在开 OCR 时看 `ocr` 插件，音视频才看 `asr` 与 `media`，
@@ -396,15 +396,15 @@ xdoc cache clear                    # 清空
   实测（64 页中文 PDF）：改之前重新解析要 15s，改之后复用基础层 **0.47s**。
 - **页码筛选（`--pages`）不参与缓存键**：缓存里存的是未筛选的全文，切页不需要重新解析。
 - **检索也不参与缓存键**：缓存里存的是全文，换个词检索不用重新解析。
-- 缓存目录：`~/.local/share/xdoc/cache`（可用环境变量 `XDOC_CACHE_DIR` 改）；`--no-cache` 可跳过缓存。
+- 缓存目录：`~/.local/share/docecho/cache`（可用环境变量 `DOCECHO_CACHE_DIR` 改）；`--no-cache` 可跳过缓存。
 - front-matter 的 `cache: hit|miss` 说明这次走的是缓存还是重新解析。
 
 ### 3.8 检索：只取命中处，不给全文
 
 ```bash
-xdoc grep "Transformer" paper.pdf --context 1
-xdoc grep "参考文献" ./docs --limit 20
-xdoc grep "def .*\\(" code.py --regex
+docecho grep "Transformer" paper.pdf --context 1
+docecho grep "参考文献" ./docs --limit 20
+docecho grep "def .*\\(" code.py --regex
 ```
 
 输出只包含命中的片段（按原文顺序、按章节分组），并保留锚点：
@@ -432,7 +432,7 @@ MCP 侧对应参数：`read(path, grep="关键词")`、`grep_regex` / `grep_cont
 
 ### 3.9 类型识别：看内容，不看扩展名
 
-xdoc 先看**文件内容**（magic bytes、zip 内部结构），再看扩展名：
+docecho 先看**文件内容**（magic bytes、zip 内部结构），再看扩展名：
 
 - 改错了扩展名的文件照样能读对（`report.pdf` 其实是 docx → 按 docx 读）；
 - 任何 UTF-8 文本文件都能当纯文本读（`.json` / `.yaml` / `.py` 等）；
@@ -453,16 +453,16 @@ xdoc 先看**文件内容**（magic bytes、zip 内部结构），再看扩展�
 | `media` | ffmpeg / ffprobe | 约 210MB | 视频抽帧、音频抽取 |
 
 ```bash
-xdoc plugin list              # 看状态（含每个插件的实际占用）
-xdoc plugin add ocr           # 安装（install / download 是同义词）
-xdoc plugin remove ocr        # 卸载（uninstall 是同义词）
+docecho plugin list              # 看状态（含每个插件的实际占用）
+docecho plugin add ocr           # 安装（install / download 是同义词）
+docecho plugin remove ocr        # 卸载（uninstall 是同义词）
 ```
 
-- 插件装在 `~/.local/share/xdoc/plugins/<name>/`：Python 插件含独立 `venv/` 与 `models/`，`media` 含 `ffmpeg.exe` / `ffprobe.exe`。**每个插件在自己的隔离 venv 里跑**，不会污染 xdoc 本体。
+- 插件装在 `~/.local/share/docecho/plugins/<name>/`：Python 插件含独立 `venv/` 与 `models/`，`media` 含 `ffmpeg.exe` / `ffprobe.exe`。**每个插件在自己的隔离 venv 里跑**，不会污染 docecho 本体。
 - **运行期不联网**：模型只在安装时下载一次，之后离线可用（验收时把 `HTTP(S)_PROXY` 指向黑洞仍能正常 OCR/转写）。
 - 插件是 worker 子进程：主进程只传文件路径与 JSON，不加载模型。
 - **安装过程有输出**：依赖下载、模型预下载的进度实时打印在 stderr，不会对着一个静默的终端等几分钟。
-- `xdoc plugin list` 与 `xdoc doctor` 会显示**实际占用**（磁盘上的真实体积），可以拿它和上表的估计值对照。
+- `docecho plugin list` 与 `docecho doctor` 会显示**实际占用**（磁盘上的真实体积），可以拿它和上表的估计值对照。
 
 ### 4.1 `asr` 的 auto 是怎么挑引擎的
 
@@ -483,12 +483,12 @@ xdoc plugin remove ocr        # 卸载（uninstall 是同义词）
 ### 5.1 文本型 PDF（含表格）
 
 ```bash
-xdoc read paper.pdf
+docecho read paper.pdf
 ```
 
 - 页级锚点 `<!-- page N -->`，标题按字号推断层级，**有画线的表格**还原成 Markdown 表格。
-- 只关心几页：`xdoc read paper.pdf --pages 1-5,8`
-- 表格没识别出来（页面上没有竖线）：`xdoc read paper.pdf --tables on`（更慢，会逐页按画线识别）。
+- 只关心几页：`docecho read paper.pdf --pages 1-5,8`
+- 表格没识别出来（页面上没有竖线）：`docecho read paper.pdf --tables on`（更慢，会逐页按画线识别）。
 - **默认只对「有竖线」的页做表格识别**：实测 119 页里真正含表的只有 10 页，
   而逐页试错的代价很高（一张 64 页的 PDF，光表格识别就要 8.5s）。
   改成先看画线再决定要不要认表后，同样的文件 **13.8s → 4.6s**，输出逐字节相同。
@@ -497,9 +497,9 @@ xdoc read paper.pdf
 ### 5.2 扫描 PDF / 图片（OCR）
 
 ```bash
-xdoc plugin add ocr        # 一次性
-xdoc read scan.pdf         # 无文本层的页会自动 OCR
-xdoc read photo.jpg
+docecho plugin add ocr        # 一次性
+docecho read scan.pdf         # 无文本层的页会自动 OCR
+docecho read photo.jpg
 ```
 
 - 扫描 PDF 会逐页以 200dpi 栅格化后 OCR，识别结果替换掉「本页没有文本层」的提示。
@@ -509,11 +509,11 @@ xdoc read photo.jpg
 ### 5.3 音频
 
 ```bash
-xdoc plugin add asr         # 或 asr-zh
-xdoc read talk.mp3                     # auto
-xdoc read talk.mp3 --asr zh            # 强制中文引擎
-xdoc read talk.mp3 --asr-model large-v3
-xdoc read talk.mp3 --asr-punc off      # 不要标点，快 30 秒
+docecho plugin add asr         # 或 asr-zh
+docecho read talk.mp3                     # auto
+docecho read talk.mp3 --asr zh            # 强制中文引擎
+docecho read talk.mp3 --asr-model large-v3
+docecho read talk.mp3 --asr-punc off      # 不要标点，快 30 秒
 ```
 
 输出形如（真实输出）：
@@ -542,8 +542,8 @@ asr: installed plugin
 ### 5.4 视频
 
 ```bash
-xdoc plugin add media        # ffmpeg
-xdoc read movie.mp4
+docecho plugin add media        # ffmpeg
+docecho read movie.mp4
 ```
 
 - 输出音轨转写（带时间戳锚点）+ **关键帧 PNG**（**总共最多 12 帧**，均匀分布在整段时长上，落在资产目录，正文里给绝对路径）。模型可以直接看这些帧做画面理解。
@@ -560,16 +560,16 @@ frames: 12
 ---
 
 <!-- t=00:00:00 -->
-![00:00.000 关键帧](C:\Users\me\.local\share\xdoc\assets\big_buck_bunny-ee6cd16ac9\frame-00-00.000.png)
-![00:05.008 关键帧](C:\Users\me\.local\share\xdoc\assets\big_buck_bunny-ee6cd16ac9\frame-00-05.008.png)
+![00:00.000 关键帧](C:\Users\me\.local\share\docecho\assets\big_buck_bunny-ee6cd16ac9\frame-00-00.000.png)
+![00:05.008 关键帧](C:\Users\me\.local\share\docecho\assets\big_buck_bunny-ee6cd16ac9\frame-00-05.008.png)
 ```
 
 ### 5.5 Excel（尤其大表）
 
 ```bash
-xdoc read data.xlsx                  # Markdown 表格
-xdoc read data.xlsx --format json    # 结构化
-xdoc read data.xlsx --pages 1-3      # 只看前 3 个表格块（Excel 的「节」是表格，不是工作表）
+docecho read data.xlsx                  # Markdown 表格
+docecho read data.xlsx --format json    # 结构化
+docecho read data.xlsx --pages 1-3      # 只看前 3 个表格块（Excel 的「节」是表格，不是工作表）
 ```
 
 - 日期时间按 **ISO 8601** 输出（`2014-01-01T00:00:00`），避免地区格式歧义。
@@ -594,8 +594,8 @@ cells: 11216
 ### 5.6 PPT
 
 ```bash
-xdoc read deck.pptx                  # 全部
-xdoc read deck.pptx --pages 1-5,8    # 指定幻灯片
+docecho read deck.pptx                  # 全部
+docecho read deck.pptx --pages 1-5,8    # 指定幻灯片
 ```
 
 每张幻灯片一个 `<!-- slide N -->` 锚点；演讲者备注也会带出来（渲染成 `> [!NOTE] 备注: …`）。
@@ -620,18 +620,18 @@ Subtitle of the first slide
 ### 5.7 旧版 Office（`.doc` / `.ppt` / `.xls`）
 
 ```bash
-xdoc read old.doc
+docecho read old.doc
 ```
 
-需要本机 LibreOffice（`xdoc doctor` 会检查）。转换在临时目录完成，不动原文件。
+需要本机 LibreOffice（`docecho doctor` 会检查）。转换在临时目录完成，不动原文件。
 
 ### 5.8 HTML / Markdown / 纯文本 / CSV / EPUB
 
 ```bash
-xdoc read page.html
-xdoc read notes.md
-xdoc read data.csv
-xdoc read book.epub
+docecho read page.html
+docecho read notes.md
+docecho read data.csv
+docecho read book.epub
 ```
 
 - HTML 会剥掉 script/style/form 等非正文节点，按 h1/h2/h3 切分结构（锚点是 `<!-- section:N -->`）。
@@ -648,10 +648,10 @@ xdoc read book.epub
 4. **只关心某个词就用 `grep`**：只返回命中处的片段，比全文省一个数量级的 token。
 5. **看到 `truncated: true` 就续读**：把 `next_cursor` 传回去，直到没有 `next_cursor` 为止（一次对话里可以串好几轮）。
 6. **一次要一批文件就传目录**：目录会合并成一份文档，锚点带文件名（`<!-- file:report.pdf page 3 -->`）。
-7. **需要 OCR / 转写 / 抽帧时先装插件**。没装时工具会明确告诉你 `xdoc plugin add ocr` 之类命令，别自己猜。
+7. **需要 OCR / 转写 / 抽帧时先装插件**。没装时工具会明确告诉你 `docecho plugin add ocr` 之类命令，别自己猜。
 8. **想要精确结构就用 `format=json`**，想要好读的文本就用 `markdown`。
 9. **出错时工具返回 `isError=true`**，正文里写明原因（如「文件不存在: …」）；按提示改路径重试即可，别把错误当内容继续用。
-10. 细节见 `skills/xdoc-read/SKILL.md`。
+10. 细节见 `skills/docecho-read/SKILL.md`。
 
 ---
 
@@ -665,19 +665,19 @@ xdoc read book.epub
 | `错误: 无效的 cursor: …` | 游标被改写了 | 原样传回上一步的 `next_cursor`；不要自己拼 |
 | `错误: 指定的范围 '999' 超出文档范围（文档共 64 节，可用 1-64）` | `--pages` 越界 | 改成范围内的页码 |
 | `错误: 无法解析的页码 'abc'（示例: 1-5,8）` | `--pages` 写法不对 | 用 `1-5,8` 这种写法 |
-| `错误: 未知插件: xxx（可用: …）` | 插件名拼错 | 用 `xdoc plugin list` 里的名字 |
+| `错误: 未知插件: xxx（可用: …）` | 插件名拼错 | 用 `docecho plugin list` 里的名字 |
 | `错误: outline 与 search 不能同时用` | 同时要结构和内容 | 先 outline 定位，再按页/按词取正文 |
 | `错误: 指定的页/节范围 … 在这个目录里的任何文件里都不匹配` | 目录里没有这么长的文件 | 放宽 `--pages`，或单独读某个文件 |
-| 正文里出现「（图片内容需要 OCR 插件…）」 | 没装 `ocr` | `xdoc plugin add ocr` |
+| 正文里出现「（图片内容需要 OCR 插件…）」 | 没装 `ocr` | `docecho plugin add ocr` |
 | 扫描 PDF 每页都是「没有文本层」 | 没装 `ocr` | 同上；装好后自动 OCR |
 | 音频只有时长没有文字 | 没装 `asr` / `asr-zh` | 装插件；中文装 `asr-zh` |
-| 视频只有元信息、没有帧 | 没装 `media` | `xdoc plugin add media` |
+| 视频只有元信息、没有帧 | 没装 `media` | `docecho plugin add media` |
 | `.doc` 读取报错 | 没装 LibreOffice | 装 LibreOffice（`doctor` 会检查） |
-| Windows 终端中文显示异常 | 终端本身不支持 UTF-8 | 用 `-o out.md` 写文件；xdoc 内部已做编码兜底，不会崩 |
+| Windows 终端中文显示异常 | 终端本身不支持 UTF-8 | 用 `-o out.md` 写文件；docecho 内部已做编码兜底，不会崩 |
 | 大 PDF 很慢 | 表格识别 + 图片提取占大头 | `--pages` 缩小范围、`--tables off`、`--no-images`；同一文件第二次读会命中缓存 |
 | 中文 ASR 第一次特别慢 | 加载 1GB 模型（CPU） | 正常现象，之后同一进程很快 |
-| `xdoc doctor` 报核心依赖 `[缺失]` | 安装损坏 | 重新 `uv tool install --force xdoc-tools`（包名是 `xdoc-tools`，命令仍是 `xdoc`） |
-| 插件装完仍提示缺失 | 装到了别的目录 | `xdoc plugin list` 看状态；重装该插件 |
+| `docecho doctor` 报核心依赖 `[缺失]` | 安装损坏 | 重新 `uv tool install --force docecho`（包名是 `docecho`，命令仍是 `docecho`） |
+| 插件装完仍提示缺失 | 装到了别的目录 | `docecho plugin list` 看状态；重装该插件 |
 
 ---
 
@@ -685,7 +685,7 @@ xdoc read book.epub
 
 机器：AMD Ryzen 7 PRO 5875U（8c/16t，无独显，纯 CPU）。同一批真实样本，指标 = **词级保留率**（相对原始文本，1.0 = 一字不差）。
 
-| 样本 | xdoc 词级保留率 | xdoc 耗时 | anymd 词级保留率 | anymd 耗时 |
+| 样本 | docecho 词级保留率 | docecho 耗时 | anymd 词级保留率 | anymd 耗时 |
 | --- | --- | --- | --- | --- |
 | `pdf/en_arxiv_attention.pdf`（15 页） | **1.0000** | 2.18s | 0.9836 | 2.56s |
 | `pdf/zh_wiki_python.pdf`（64 页中文） | **1.0000** | 14.11s | 0.9012 | 2.8s |
@@ -697,8 +697,8 @@ xdoc read book.epub
 
 要点：
 
-- **中文 PDF 是分水岭**：xdoc 词级保留率 1.0，anymd 会掉字（8-gram 口径下 0.74 vs 0.96）。
-- xdoc 的 PDF 慢在**表格识别与图片提取**；只要文字的话 `--tables off --no-images` 会快很多。
+- **中文 PDF 是分水岭**：docecho 词级保留率 1.0，anymd 会掉字（8-gram 口径下 0.74 vs 0.96）。
+- docecho 的 PDF 慢在**表格识别与图片提取**；只要文字的话 `--tables off --no-images` 会快很多。
 - 完整数据：`docs/ACCEPTANCE.md`、`docs/COMPARISON.md`。
 
 ---
@@ -747,7 +747,7 @@ uv run python tools/release_check.py         # 发布自检（隔离环境安装
 uv run --extra dev pytest                    # 单元测试
 ```
 
-- 架构说明与图：[`docs/diagrams/xdoc-architecture.html`](diagrams/xdoc-architecture.html)
+- 架构说明与图：[`docs/diagrams/docecho-architecture.html`](diagrams/docecho-architecture.html)
 - 术语表：[`GLOSSARY.md`](../GLOSSARY.md)
 - 决策记录：[`docs/adr/`](adr/)
 - 计划与踩坑记录：[`PLAN.md`](PLAN.md)

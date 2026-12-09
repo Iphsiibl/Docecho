@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from conftest import require, sample
 
-from xdoc.api import read_document
-from xdoc.options import ReadOptions
-from xdoc.render import render
+from docecho.api import read_document
+from docecho.options import ReadOptions
+from docecho.render import render
 
 
 def kinds_of(doc):
@@ -89,7 +89,7 @@ def test_markdown_code_block_keeps_language(tmp_path):
 
 def test_pdf_table_cells_have_no_newlines():
     """PDF 表格单元格里常有多行文字，必须压成一行，否则 Markdown 表格列对不齐。"""
-    from xdoc.converters.pdf import _cell_text
+    from docecho.converters.pdf import _cell_text
 
     assert _cell_text("a\nb") == "a b"
     assert _cell_text("  x  \n y ") == "x y"

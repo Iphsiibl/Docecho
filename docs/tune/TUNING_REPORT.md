@@ -1,6 +1,6 @@
-# xdoc 调优报告
+# docecho 调优报告
 
-> 对象：`https://github.com/Iphsiibl/Xdoc`（main 分支，commit `4f868bf`，版本 0.2.0 未发布）
+> 对象：`https://github.com/Iphsiibl/Docecho`（main 分支，commit `4f868bf`，版本 0.2.0 未发布）
 > 分支：`tune/2026-11-29`
 > 目标：在**准确度不退化**的前提下，把读取速度提上去。
 
@@ -91,7 +91,7 @@ Markdown、Python/JSON/日志、EPUB、图片 OCR（简单/密集中文/旋转�
 
 | # | 问题 | 影响 | 状态 |
 | --- | --- | --- | --- |
-| B1 | `_plugin_env()` 无条件设 `HF_HUB_OFFLINE=1`，而它同时用于「安装期预下载模型」 | `xdoc plugin add asr` / `asr-zh` **在干净机器上必然失败**（模型要下载却被强制离线） | 已修 |
+| B1 | `_plugin_env()` 无条件设 `HF_HUB_OFFLINE=1`，而它同时用于「安装期预下载模型」 | `docecho plugin add asr` / `asr-zh` **在干净机器上必然失败**（模型要下载却被强制离线） | 已修 |
 | B2 | 插件安装不可重入：上次失败留下半个 venv，`uv venv` 报「已存在」直接退出 | 用户重跑 `plugin add` 也装不上 | 已修 |
 | B3 | `fetch_samples.py` 里 `en_jfk.flac` 的 magic 常量笔误（`664c6141` 应为 `664c6143`） | 合法的 FLAC 被误报成 `BAD` | 已修 |
 
@@ -202,7 +202,7 @@ Python 侧本来只占 PDF 解析的 9%，改的又是其中一小块。
 **但门控不精确**：`en_paper_tracemonkey.pdf` 14 页里 7 页过门控，
 `find_tables` **一张表都没找到**（那些竖线是插图里的箭头），白花约 2.06s。
 
-**为什么不改**：试过「要求两条 x 坐标对齐的长竖线」这个判据，用 xdoc 自己的代码路径量了一遍：
+**为什么不改**：试过「要求两条 x 坐标对齐的长竖线」这个判据，用 docecho 自己的代码路径量了一遍：
 
 | 样本 | 过门控的页 | 找到表的页 | 竖线最长 |
 | --- | --- | --- | --- |
@@ -281,12 +281,12 @@ Python 侧本来只占 PDF 解析的 9%，改的又是其中一小块。
 
 ### X4. 「用 git stash 切版本」这个坑（自己踩的）
 
-最后跑「上游版 vs 调优版」的完整基准时，用 `git stash push -- src/xdoc` 来切版本。
+最后跑「上游版 vs 调优版」的完整基准时，用 `git stash push -- src/docecho` 来切版本。
 但那时 `src/` 里的改动**已经全部提交**了，stash 没有任何东西可存——
 命令返回 0，看起来切换成功了，实际上两轮跑的是同一份代码。
 （`git stash pop` 报 "No stash entries found" 才暴露出来。）
 
-**改法**：改用 `git checkout <ref> -- src/xdoc`，并在跑之前先验证
+**改法**：改用 `git checkout <ref> -- src/docecho`，并在跑之前先验证
 「差异行数 > 0」「关键函数是否存在」。
 
 > 教训和 X1、X3 同源：**任何「A 比 B」的结论，都得先确认 A 和 B 真的是两个东西。**
@@ -296,7 +296,7 @@ Python 侧本来只占 PDF 解析的 9%，改的又是其中一小块。
 ## 8. 复现
 
 ```bash
-git clone https://github.com/Iphsiibl/Xdoc.git && cd Xdoc
+git clone https://github.com/Iphsiibl/Docecho.git && cd Docecho
 uv sync --extra dev
 uv run python tools/fetch_samples.py          # 公开样本
 uv run python tools/make_extra_samples.py     # 合成样本（45 份）

@@ -1,6 +1,6 @@
-# xdoc vs anymd：同批样本、同指标、同机器
+# docecho vs anymd：同批样本、同指标、同机器
 
-对比对象：`@sylphx/anymd`（SylphxAI/anymd，MIT，Rust 写的 MCP server + CLI）与本项目的 xdoc。
+对比对象：`@sylphx/anymd`（SylphxAI/anymd，MIT，Rust 写的 MCP server + CLI）与本项目的 docecho。
 
 - **样本**：`samples/` 下 17 个公开真实文件（PDF/扫描件/DOCX/PPTX/XLSX/图片/音频/视频/HTML），
   由 `tools/fetch_samples.py` 自动抓取，不是人造样本。
@@ -11,38 +11,38 @@
 
 ## 结果
 
-| 样本 | xdoc token | anymd token | xdoc 8-gram | xdoc 耗时 | anymd 耗时 | 谁更全 |
+| 样本 | docecho token | anymd token | docecho 8-gram | docecho 耗时 | anymd 耗时 | 谁更全 |
 | --- | --- | --- | --- | --- | --- | --- |
-| pdf/en_arxiv_attention.pdf | 1.0000 | 0.9836 | 0.9833 | 1.44s | 2.69s | **xdoc** |
+| pdf/en_arxiv_attention.pdf | 1.0000 | 0.9836 | 0.9833 | 1.44s | 2.69s | **docecho** |
 | pdf/en_dummy.pdf | 1.0000 | 1.0000 | 1.0000 | 0.01s | 1.98s | 持平 |
-| pdf/en_paper_tracemonkey.pdf | 1.0000 | 0.9607 | 0.9783 | 2.71s | 2.17s | **xdoc** |
-| pdf/zh_wiki_microsoft.pdf | 1.0000 | 0.8768 | 0.9819 | 3.40s | 2.74s | **xdoc** |
-| pdf/zh_wiki_python.pdf | 1.0000 | 0.9012 | 0.9632 | 5.13s | 3.41s | **xdoc** |
-| docx/calibre_demo.docx | 1.0000 | 0.9816 | 0.9613 | 0.11s | 2.07s | **xdoc** |
+| pdf/en_paper_tracemonkey.pdf | 1.0000 | 0.9607 | 0.9783 | 2.71s | 2.17s | **docecho** |
+| pdf/zh_wiki_microsoft.pdf | 1.0000 | 0.8768 | 0.9819 | 3.40s | 2.74s | **docecho** |
+| pdf/zh_wiki_python.pdf | 1.0000 | 0.9012 | 0.9632 | 5.13s | 3.41s | **docecho** |
+| docx/calibre_demo.docx | 1.0000 | 0.9816 | 0.9613 | 0.11s | 2.07s | **docecho** |
 | pptx/poi_SampleShow.pptx | 1.0000 | 1.0000 | 0.9688 | 0.02s | 2.06s | 持平 |
 | pptx/pythonpptx_test.pptx | 1.0000 | 1.0000 | 1.0000 | 0.02s | 1.79s | 持平 |
-| xlsx/microsoft_sample.xlsx | 1.0000 | 0.8552 | 0.9998 | 0.23s | 1.88s | **xdoc** |
-| html/en_wikipedia.html | 0.9768 | 0.8696 | 0.9039 | 0.18s | 1.85s | **xdoc** |
-| html/zh_wikipedia.html | 0.9927 | 0.9115 | 0.9298 | 0.62s | 1.58s | **xdoc** |
+| xlsx/microsoft_sample.xlsx | 1.0000 | 0.8552 | 0.9998 | 0.23s | 1.88s | **docecho** |
+| html/en_wikipedia.html | 0.9768 | 0.8696 | 0.9039 | 0.18s | 1.85s | **docecho** |
+| html/zh_wikipedia.html | 0.9927 | 0.9115 | 0.9298 | 0.62s | 1.58s | **docecho** |
 
-合计：xdoc 更全 8 个、持平 3 个、落后 0 个。
+合计：docecho 更全 8 个、持平 3 个、落后 0 个。
 
 ## 读法
 
-- **中文 PDF 差距最大**：xdoc 词级 1.0000 / 8-gram 0.96–0.98，anymd 词级 0.88–0.90 / 8-gram 0.74–0.75。
-  anymd 默认用英文 tesseract，中英混排的维基 PDF 掉字明显；xdoc 直接取 PDF 文本层（词级不掉字），
+- **中文 PDF 差距最大**：docecho 词级 1.0000 / 8-gram 0.96–0.98，anymd 词级 0.88–0.90 / 8-gram 0.74–0.75。
+  anymd 默认用英文 tesseract，中英混排的维基 PDF 掉字明显；docecho 直接取 PDF 文本层（词级不掉字），
   扫描件另走 PP-OCRv6，4 个中英扫描样本字符 F1 均为 1.0000。
-- **HTML 差距明显**：xdoc 词级 0.976–0.993 / 8-gram 0.90–0.93，anymd 0.55–0.87。
+- **HTML 差距明显**：docecho 词级 0.976–0.993 / 8-gram 0.90–0.93，anymd 0.55–0.87。
 - **anymd 的强项是速度与安装**：单文件约 1.8–2.7s（含 npx 冷启动），`npx -y @sylphx/anymd setup`
-  能自动注册到所有 MCP 客户端；xdoc 的大 PDF（64 页）要 6–14s，因为要还原表格与图片。
+  能自动注册到所有 MCP 客户端；docecho 的大 PDF（64 页）要 6–14s，因为要还原表格与图片。
 - **anymd 的 OCR/ASR 需要额外下载**：好成绩要另装约 2GB 的本地 doc-VLM；语音转写模型也是另下。
-  xdoc 把这些做成插件（`xdoc plugin add ocr/asr/asr-zh`），按需装、随时卸。
+  docecho 把这些做成插件（`docecho plugin add ocr/asr/asr-zh`），按需装、随时卸。
 
 ## 结论
 
-1. **质量过关**：在同一批真实样本上，xdoc 的保真度全面达到 anymd，中文场景明显更好。
+1. **质量过关**：在同一批真实样本上，docecho 的保真度全面达到 anymd，中文场景明显更好。
 2. **继续走自己的路线**，但吸收 anymd 两个值得抄的点：
-   - 「一条命令装好并注册到所有 MCP 客户端」的安装体验（xdoc 已发布到 PyPI：`uv tool install xdoc-tools`，命令仍是 `xdoc`）；
-   - 页面锚点 + 续读游标的输出形态（xdoc 已实现 `<!-- page N -->` 与 `next_cursor`）。
+   - 「一条命令装好并注册到所有 MCP 客户端」的安装体验（docecho 已发布到 PyPI：`uv tool install docecho`，命令仍是 `docecho`）；
+   - 页面锚点 + 续读游标的输出形态（docecho 已实现 `<!-- page N -->` 与 `next_cursor`）。
 3. **不引入 anymd 作为依赖**：它是 Rust 二进制 + 闭源 Pro 功能，且核心能力（保真度）不如自研实现。
 

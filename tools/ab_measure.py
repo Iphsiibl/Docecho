@@ -9,10 +9,10 @@
 
 用法:
     # 比较当前工作区与 HEAD 的某个文件
-    python tools/ab_measure.py --file src/xdoc/converters/pdf.py
+    python tools/ab_measure.py --file src/docecho/converters/pdf.py
 
     # 比较两个指定文件
-    python tools/ab_measure.py --a old_pdf.py --b new_pdf.py --target src/xdoc/converters/pdf.py
+    python tools/ab_measure.py --a old_pdf.py --b new_pdf.py --target src/docecho/converters/pdf.py
 """
 
 from __future__ import annotations
@@ -30,8 +30,8 @@ ROOT = Path(__file__).resolve().parent.parent
 MEASURE = r'''
 import json, sys, time
 sys.path.insert(0, {src!r})
-from xdoc.api import read_document
-from xdoc.options import ReadOptions
+from docecho.api import read_document
+from docecho.options import ReadOptions
 
 path = sys.argv[1]
 runs = int(sys.argv[2])
@@ -60,7 +60,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--a", default="", help="版本 A 的源文件（默认取 git HEAD）")
     ap.add_argument("--b", default="", help="版本 B 的源文件（默认取当前工作区）")
-    ap.add_argument("--target", default="src/xdoc/converters/pdf.py",
+    ap.add_argument("--target", default="src/docecho/converters/pdf.py",
                     help="要被替换的源文件路径")
     ap.add_argument("--samples", default="", help="样本路径，逗号分隔（默认全部 PDF）")
     ap.add_argument("--rounds", type=int, default=3, help="交错轮数")

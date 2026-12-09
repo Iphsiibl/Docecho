@@ -2,7 +2,7 @@
 """分析 HTML 转换器丢了哪些内容：拿参考文本跟输出逐段比对。
 
 网页的「参考文本」= BeautifulSoup 抽出的全部文字（不做任何删减），
-xdoc 的输出只取它认识的标签。两边差出来的，就是被丢掉的内容。
+docecho 的输出只取它认识的标签。两边差出来的，就是被丢掉的内容。
 
 用法:
     python tools/analyze_html_loss.py samples/html/zh_wikipedia.html
@@ -19,8 +19,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from xdoc.api import read_document  # noqa: E402
-from xdoc.options import ReadOptions  # noqa: E402
+from docecho.api import read_document  # noqa: E402
+from docecho.options import ReadOptions  # noqa: E402
 
 TOKEN = re.compile(r"[0-9a-z一-鿿]+")
 

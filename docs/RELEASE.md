@@ -4,9 +4,24 @@
 包名：`xdoc-tools`（PyPI，MIT）—— 命令仍是 `xdoc`
 一句话：把 PDF / 图片 / 音频 / 视频 / Office / 富文本忠实转成文本，让 Agent 直接读；本地、离线、单 MCP 工具。
 
+> **2026-12-10 更名记录**：项目更名为 **docecho**——PyPI 包名、CLI 命令、Python 导入包名统一为 `docecho`。
+> 改名原因：`xdoc` 与其他生态的同名/近名项目（如 Java 的 XDocReport）混淆，PyPI 与搜索引擎检索均被淹没。
+> 本文其余内容为 0.1.0–0.2.0 时期的历史记录，其中的包名 `xdoc-tools`、命令 `xdoc` 均为当时的真实值，未改动。
+
 > **为什么叫 `xdoc-tools`**：PyPI 拒绝 `xdoc` 这个名字（`The name 'xdoc' isn't allowed`）——
 > 它与已存在的 `xdocx` / `xdocs` 太相似，触发防抢注规则。`xdoc-tools`（PyPI 上显示为 XdocTools）
 > 可用；**安装后的命令不变，仍是 `xdoc`**。
+
+---
+
+## 0.3.0（待发）—— 更名 docecho 首发
+
+| 项 | 值 |
+| --- | --- |
+| 版本 | 0.3.0（版本号已改：pyproject.toml + `src/docecho/__init__.py`，`uv lock` 已同步） |
+| 变化 | PyPI 包名 / CLI 命令 / Python 导入包名统一为 `docecho`（详见顶部更名记录）；功能与 0.2.0 相同 |
+| 触发方式 | PyPI 上为 `docecho` 配好 Pending Publisher 后：`git tag v0.3.0 && git push origin v0.3.0` → `publish.yml` 自动发布 |
+| 本机复验 | `uv run --extra dev pytest` 103 通过 22 跳过（总数与改名前一致）；`docecho --version`、`doctor` 全绿 |
 
 ---
 

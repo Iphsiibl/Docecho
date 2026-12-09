@@ -23,7 +23,7 @@ def main() -> int:
     lines: list[str] = []
     add = lines.append
 
-    add("# xdoc 验收报告")
+    add("# docecho 验收报告")
     add("")
     add("> 由 `tools/acceptance.py` 生成，`tools/report.py` 渲染；数字全部来自真实运行。")
     add("> 运行环境：Windows / AMD Ryzen 7 PRO 5875U (8c16t，无独显，全 CPU) / Python 3.14。")
@@ -36,7 +36,7 @@ def main() -> int:
     add("openpyxl/BeautifulSoup 独立抽取，与被测引擎无关。Excel 的日期时间两边统一按 ISO 8601")
     add("比较，避免把格式差异当成丢字。")
     add("")
-    add("| 样本 | xdoc token_recall | xdoc shingle | anymd token_recall | xdoc 中位耗时 | anymd 耗时 |")
+    add("| 样本 | docecho token_recall | docecho shingle | anymd token_recall | docecho 中位耗时 | anymd 耗时 |")
     add("| --- | --- | --- | --- | --- | --- |")
     for row in data.get("fidelity", []):
         if not row.get("ok"):

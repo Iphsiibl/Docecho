@@ -1,4 +1,4 @@
-# 术语表（xdoc）
+# 术语表（docecho）
 
 这份表只说「一个词在本项目里指什么」，不写实现。想看接口怎么用，去
 [docs/USER_GUIDE.md](docs/USER_GUIDE.md)；想知道为什么这么定，去 [docs/adr/](docs/adr/)。

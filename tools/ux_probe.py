@@ -13,9 +13,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from xdoc.api import read, read_document  # noqa: E402
-from xdoc.errors import XdocError  # noqa: E402
-from xdoc.options import ReadOptions, SearchSpec  # noqa: E402
+from docecho.api import read, read_document  # noqa: E402
+from docecho.errors import DocechoError  # noqa: E402
+from docecho.options import ReadOptions, SearchSpec  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT: list[str] = []
@@ -30,8 +30,8 @@ def probe_error(title: str, fn) -> None:
     try:
         result = fn()
         show(title, f"[ok] {str(result)[:400]}")
-    except XdocError as exc:
-        show(title, f"[XdocError] {exc}")
+    except DocechoError as exc:
+        show(title, f"[DocechoError] {exc}")
     except Exception as exc:  # noqa: BLE001
         show(title, f"[{type(exc).__name__}] {exc}")
     show(title + " (耗时)", f"{time.perf_counter() - t0:.2f}s")
@@ -42,7 +42,7 @@ def cli(*args: str, env_extra: dict[str, str] | None = None) -> subprocess.Compl
     if env_extra:
         env.update(env_extra)
     return subprocess.run(
-        [sys.executable, "-m", "xdoc.cli", *args],
+        [sys.executable, "-m", "docecho.cli", *args],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -58,7 +58,7 @@ def main() -> None:
     probe_error("2. 读不存在的文件", lambda: read(ROOT / "samples" / "pdf" / "nope.pdf"))
     # 3) 相对路径（MCP 服务的 cwd 通常不是用户 cwd）
     probe_error("3. 相对路径解析", lambda: read("samples/pdf/en_dummy.pdf"))
-    # 4) 坏 cursor：应该是 XdocError，不是裸 ValueError
+    # 4) 坏 cursor：应该是 DocechoError，不是裸 ValueError
     probe_error("4. 非法 cursor", lambda: read(
         ROOT / "samples" / "pdf" / "en_dummy.pdf",
         ReadOptions(cursor="!!!not-base64!!!", max_tokens=100),
@@ -92,7 +92,7 @@ def main() -> None:
     show("9. Excel 默认无预算的返回体量", f"{len(payload)} 字符")
     # 10) cache 命令
     proc = cli("cache", "info")
-    show("10. xdoc cache info", f"exit={proc.returncode}\n{proc.stdout.strip()[:600]}")
+    show("10. docecho cache info", f"exit={proc.returncode}\n{proc.stdout.strip()[:600]}")
     # 11) 检索：只给命中处
     doc = read(
         ROOT / "samples" / "pdf" / "zh_wiki_python.pdf",
@@ -124,7 +124,7 @@ def main() -> None:
          f"file_count={parallel.meta.get('file_count')}  "
          f"与串行一致={parallel.meta.get('files') == serial.meta.get('files')}")
     # 17) ASR 标点开关：auto 不要标点（快），点名引擎要标点（准）
-    from xdoc.converters.media import _asr_payload
+    from docecho.converters.media import _asr_payload
     show("17. ASR 标点开关",
          f"auto 模式 punc={_asr_payload('funasr', 'a.wav', ReadOptions(asr='auto'))['punc']}（期望 False）\n"
          f"--asr zh  punc={_asr_payload('funasr', 'a.wav', ReadOptions(asr='zh'))['punc']}（期望 True）")

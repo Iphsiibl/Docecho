@@ -11,9 +11,9 @@ import os
 
 import pytest
 
-from xdoc.api import read_document
-from xdoc.converters.media import _asr_payload
-from xdoc.options import ReadOptions
+from docecho.api import read_document
+from docecho.converters.media import _asr_payload
+from docecho.options import ReadOptions
 
 
 def _md(tmp_path, name: str, body: str):
@@ -36,7 +36,7 @@ def test_toc_lists_sections_with_anchors(tmp_path):
 def test_toc_is_absent_in_outline_and_search_mode(tmp_path):
     path = _md(tmp_path, "a.md", "# 标题\n\n正文\n")
     assert "toc" not in read_document(path, ReadOptions(outline=True)).meta
-    from xdoc.options import SearchSpec
+    from docecho.options import SearchSpec
 
     searched = read_document(path, ReadOptions(search=SearchSpec(pattern="正文")))
     assert "toc" not in searched.meta
@@ -53,9 +53,9 @@ def test_toc_is_capped(tmp_path):
 def test_parallel_directory_read_matches_serial(tmp_path, monkeypatch):
     for i in range(3):
         _md(tmp_path, f"f{i}.md", f"# 文件 {i}\n\n内容 {i}\n")
-    monkeypatch.setenv("XDOC_NO_PARALLEL", "1")
+    monkeypatch.setenv("DOCECHO_NO_PARALLEL", "1")
     serial = read_document(tmp_path, ReadOptions())
-    monkeypatch.delenv("XDOC_NO_PARALLEL")
+    monkeypatch.delenv("DOCECHO_NO_PARALLEL")
     parallel = read_document(tmp_path, ReadOptions())
     assert serial.meta["file_count"] == 3
     assert parallel.meta["file_count"] == serial.meta["file_count"] == 3
@@ -105,7 +105,7 @@ def test_asr_punc_auto_is_off_in_auto_mode_and_on_when_engine_named():
 
 
 def test_asr_punc_changes_cache_key():
-    from xdoc.cache import cache_key
+    from docecho.cache import cache_key
 
     def key(punc: str) -> str:
         return cache_key(sha256="abc", kind="audio",
@@ -120,7 +120,7 @@ def test_asr_punc_changes_cache_key():
 
 def test_cjk_words_are_joined_without_punctuation_model():
     """没有标点模型时引擎输出「欢 迎 大 家」，我们要自己拼回去。"""
-    from xdoc.workers.asr_worker import _join_cjk
+    from docecho.workers.asr_worker import _join_cjk
 
     assert _join_cjk("欢 迎 大 家 来 体 验") == "欢迎大家来体验"
     assert _join_cjk("hello world") == "hello world"
@@ -130,11 +130,11 @@ def test_cjk_words_are_joined_without_punctuation_model():
 
 
 def test_no_parallel_env_is_respected(tmp_path):
-    """XDOC_NO_PARALLEL=1 时也要能正常读目录。"""
+    """DOCECHO_NO_PARALLEL=1 时也要能正常读目录。"""
     _md(tmp_path, "a.md", "# 甲\n\n内容\n")
-    os.environ["XDOC_NO_PARALLEL"] = "1"
+    os.environ["DOCECHO_NO_PARALLEL"] = "1"
     try:
         doc = read_document(tmp_path, ReadOptions())
     finally:
-        os.environ.pop("XDOC_NO_PARALLEL", None)
+        os.environ.pop("DOCECHO_NO_PARALLEL", None)
     assert doc.meta["file_count"] == 1

@@ -22,8 +22,8 @@ DOCS = ROOT / "docs" / "tune"
 
 sys.path.insert(0, str(ROOT / "src"))
 
-from xdoc.api import read_document  # noqa: E402
-from xdoc.options import ReadOptions  # noqa: E402
+from docecho.api import read_document  # noqa: E402
+from docecho.options import ReadOptions  # noqa: E402
 
 WS = re.compile(r"\s+")
 

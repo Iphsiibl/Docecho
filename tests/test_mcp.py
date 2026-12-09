@@ -16,7 +16,7 @@ def _run(coro):
 
 
 def _list_tools():
-    from xdoc.mcp_server import build_server
+    from docecho.mcp_server import build_server
 
     server = build_server()
     lister = getattr(server, "list_tools", None)
@@ -120,7 +120,7 @@ def test_tool_errors_are_reported_as_errors():
     走真实 MCP 客户端（内存传输），因为 isError 的转换发生在协议层，
     直接调 server.call_tool() 是拿不到 CallToolResult 的。
     """
-    from xdoc.mcp_server import build_server
+    from docecho.mcp_server import build_server
 
     result = _client_call_tool(build_server(), "read", {"path": "C:/definitely/not/here.pdf"})
     assert _is_error(result) is True
@@ -130,7 +130,7 @@ def test_tool_errors_are_reported_as_errors():
 
 
 def test_tool_reports_invalid_cursor_as_error():
-    from xdoc.mcp_server import build_server
+    from docecho.mcp_server import build_server
 
     path = require(sample("pdf", "en_dummy.pdf"))
     result = _client_call_tool(build_server(), "read", {"path": str(path), "cursor": "!!!bad!!!"})
@@ -140,7 +140,7 @@ def test_tool_reports_invalid_cursor_as_error():
 
 def test_client_can_read_a_file():
     """端到端：客户端真的能通过协议读到内容（不只是调函数）。"""
-    from xdoc.mcp_server import build_server
+    from docecho.mcp_server import build_server
 
     path = require(sample("docx", "calibre_demo.docx"))
     result = _client_call_tool(build_server(), "read", {"path": str(path), "format": "text"})
@@ -149,7 +149,7 @@ def test_client_can_read_a_file():
 
 
 def test_tool_reads_a_file():
-    from xdoc.mcp_server import build_server
+    from docecho.mcp_server import build_server
 
     path = require(sample("docx", "calibre_demo.docx"))
     server = build_server()
@@ -163,7 +163,7 @@ def test_tool_reads_a_file():
 
 
 def test_tool_rejects_unknown_format():
-    from xdoc.mcp_server import build_server
+    from docecho.mcp_server import build_server
 
     server = build_server()
     call = getattr(server, "call_tool", None)

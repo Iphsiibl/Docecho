@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from conftest import require, sample
 
-from xdoc.detect import detect_kind
+from docecho.detect import detect_kind
 
 
 def test_detect_text_and_csv(tmp_path):

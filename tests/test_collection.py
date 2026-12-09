@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from xdoc.api import read, read_document
-from xdoc.errors import XdocError
-from xdoc.options import ReadOptions
+from docecho.api import read, read_document
+from docecho.errors import DocechoError
+from docecho.options import ReadOptions
 
 
 def _md(path, body: str):
@@ -30,8 +30,8 @@ def test_directory_output_marks_source_file(tmp_path):
     assert "file_count: 1" in out
 
 
-def test_empty_directory_raises_xdoc_error(tmp_path):
-    with pytest.raises(XdocError):
+def test_empty_directory_raises_docecho_error(tmp_path):
+    with pytest.raises(DocechoError):
         read_document(tmp_path, ReadOptions())
 
 

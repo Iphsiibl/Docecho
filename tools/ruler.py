@@ -96,7 +96,7 @@ def ref_pptx(path: Path) -> str:
 
 
 def _cell_text(v) -> str:
-    """单元格值 → 文本。日期时间统一用 ISO 8601（和 xdoc 的输出一致），
+    """单元格值 → 文本。日期时间统一用 ISO 8601（和 docecho 的输出一致），
     否则 '2014-01-01 00:00:00' 与 '2014-01-01T00:00:00' 会被误判成"丢字"。"""
     import datetime as _dt
 

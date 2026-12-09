@@ -1,4 +1,4 @@
-# xdoc 基准测试报告
+# docecho 基准测试报告
 
 - 标签：`tuned`
 - 样本数：62（公开 17 + 合成 45）
@@ -433,8 +433,8 @@ Cover nose and mout |
 ## 边界与错误
 | sample | ok | seconds | message |
 | --- | --- | --- | --- |
-| extra/pdf/xt_encrypted.pdf | True | 0.045 | XdocError: 无法打开 PDF: 文档已加密，需要口令才能读取（请先解密再读） |
-| extra/edge/corrupt.bin | True | 0.027 | XdocError: 暂不支持的文件类型: unknown（.bin） |
+| extra/pdf/xt_encrypted.pdf | True | 0.045 | DocechoError: 无法打开 PDF: 文档已加密，需要口令才能读取（请先解密再读） |
+| extra/edge/corrupt.bin | True | 0.027 | DocechoError: 暂不支持的文件类型: unknown（.bin） |
 
 ## MCP
 | tools | count | ok | startup_s |

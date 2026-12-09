@@ -4860,7 +4860,7 @@
     {
       "sample": "extra/edge/corrupt.bin",
       "ok": true,
-      "message": "XdocError: 暂不支持的文件类型: unknown（.bin）",
+      "message": "DocechoError: 暂不支持的文件类型: unknown（.bin）",
       "seconds": 0.004
     }
   ],

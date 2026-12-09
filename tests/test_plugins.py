@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from xdoc.errors import PluginError
-from xdoc.plugins import PLUGINS, PluginManager, _collect_ffmpeg_tools
+from docecho.errors import PluginError
+from docecho.plugins import PLUGINS, PluginManager, _collect_ffmpeg_tools
 
 
 def _fake_ffmpeg_tree(directory: Path) -> None:

@@ -1,4 +1,4 @@
-# xdoc 基准测试报告
+# docecho 基准测试报告
 
 - 标签：`baseline`
 - 样本数：62（公开 17 + 合成 45）
@@ -434,7 +434,7 @@ Cover nose and mout |
 | sample | ok | seconds | message |
 | --- | --- | --- | --- |
 | extra/pdf/xt_encrypted.pdf | True | 0.025 | ValueError: document closed or encrypted |
-| extra/edge/corrupt.bin | True | 0.004 | XdocError: 暂不支持的文件类型: unknown（.bin） |
+| extra/edge/corrupt.bin | True | 0.004 | DocechoError: 暂不支持的文件类型: unknown（.bin） |
 
 ## MCP
 | tools | count | ok | startup_s |

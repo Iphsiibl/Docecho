@@ -4854,13 +4854,13 @@
     {
       "sample": "extra/pdf/xt_encrypted.pdf",
       "ok": true,
-      "message": "XdocError: 无法打开 PDF: 文档已加密，需要口令才能读取（请先解密再读）",
+      "message": "DocechoError: 无法打开 PDF: 文档已加密，需要口令才能读取（请先解密再读）",
       "seconds": 0.045
     },
     {
       "sample": "extra/edge/corrupt.bin",
       "ok": true,
-      "message": "XdocError: 暂不支持的文件类型: unknown（.bin）",
+      "message": "DocechoError: 暂不支持的文件类型: unknown（.bin）",
       "seconds": 0.027
     }
   ],

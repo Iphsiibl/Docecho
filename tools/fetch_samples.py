@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""抓取公开的真实测试样本到 samples/，供 xdoc 与 anymd 等实现做同一批对比。
+"""抓取公开的真实测试样本到 samples/，供 docecho 与 anymd 等实现做同一批对比。
 
 用法:
     python tools/fetch_samples.py            # 缺文件才下载
@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SAMPLES = ROOT / "samples"
 
-UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) xdoc-sample-fetcher/0.1"
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) docecho-sample-fetcher/0.1"
 
 # (相对路径, 来源 URL, 期望 magic 前缀(小写 hex，可为空), 备注)
 MANIFEST: list[tuple[str, str, str, str]] = [

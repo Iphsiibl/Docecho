@@ -1,4 +1,4 @@
-# xdoc —— 让 Agent 读懂任意文档的本地转换层
+# docecho —— 让 Agent 读懂任意文档的本地转换层
 
 > 目标：一个工具，Agent 就能读 PDF / 图片 / 音频 / 视频 / 富文本 / Excel / PPT / DOCX，
 > 运行期完全离线，输出**与原输入几乎完全一样**的文本，格式可选。
@@ -15,14 +15,14 @@
 | `docling` | 版面/表格强、导出格式全，但体量大 |
 | `microsoft/markitdown-mcp` | 官方仓库 404（不存在），GongRzhe Word/PowerPoint MCP 已 archived |
 
-→ 决策：**自建 xdoc（薄壳 + 可插拔引擎）**，用成熟引擎做感知层，自己只写统一契约、编排与质量门。
+→ 决策：**自建 docecho（薄壳 + 可插拔引擎）**，用成熟引擎做感知层，自己只写统一契约、编排与质量门。
 anymd 不进生产，只当**对照基线**（同一批样本跑同一套指标）。
 
 ## 1. 契约（唯一入口 / 唯一出口）
 
 **入口**
 - MCP：`read` —— 单个工具，参数化选择格式与引擎。（决策记录见 [`adr/0001`](adr/0001-mcp-single-tool-read.md)）
-- CLI：`xdoc read <path> --format markdown`（非 MCP 场景同一实现）；检索另有 `xdoc grep` 子命令，共享同一读取入口。
+- CLI：`docecho read <path> --format markdown`（非 MCP 场景同一实现）；检索另有 `docecho grep` 子命令，共享同一读取入口。
 
 **出口**（用户 m00048：内容与原输入几乎完全一样，格式可选）
 - `format`：`markdown`（默认，保结构）/ `text`（纯文本）/ `json`（结构化，供程序消费）。
@@ -41,7 +41,7 @@ anymd 不进生产，只当**对照基线**（同一批样本跑同一套指标�
   - `ocr`：RapidOCR / PP-OCRv5（ONNX，中文，默认）｜ `--ocr vlm` 走 doc-VLM
   - `asr`：FunASR Paraformer-zh（中文默认）｜ faster-whisper（通用）｜ whisper.cpp（极简兜底）
   - `media`：ffmpeg（抽帧、抽音轨）
-- 插件管理：`xdoc plugin list | add <name> | remove <name>`，目录 `~/.local/share/xdoc/plugins`，
+- 插件管理：`docecho plugin list | add <name> | remove <name>`，目录 `~/.local/share/docecho/plugins`，
   模型下载到插件目录，可整体卸载不留残渣。
 
 ## 3. 分期
@@ -51,7 +51,7 @@ anymd 不进生产，只当**对照基线**（同一批样本跑同一套指标�
 - **P2 质量门**：对照样本做忠实度指标（文本型 PDF 提取完整率、DOCX/PPTX/XLSX 结构保真、
   数字/日期原样率），产出 `docs/ACCEPTANCE.md`。
 - **P3 插件层**：OCR / ASR / media 插件与下载卸载。
-- **P4 收敛**：与 anymd 同指标对比；`uv tool install xdoc-tools` 一条命令装；发 PyPI。
+- **P4 收敛**：与 anymd 同指标对比；`uv tool install docecho` 一条命令装；发 PyPI。
 
 ## 4. 验收标准（用户 m00048 的质量诉求，落成可测指标）
 
@@ -110,9 +110,9 @@ anymd 不进生产，只当**对照基线**（同一批样本跑同一套指标�
 | 问题（实测） | 修法 | 结果 |
 |---|---|---|
 | MCP schema 只有 title+type，没说明没枚举，Agent 只能猜参数含义 | 每个参数加 `description`，枚举值用 `Literal` 生成 `enum` | schema 里 12 个参数全部带说明与取值范围 |
-| 业务错误被当成成功返回（`is_error=False`，正文写「[xdoc 错误] …」） | 业务错误改抛 SDK 的 `ToolError` | 客户端看到 `isError=true` + 完整原因（如「文件不存在: …」） |
+| 业务错误被当成成功返回（`is_error=False`，正文写「[docecho 错误] …」） | 业务错误改抛 SDK 的 `ToolError` | 客户端看到 `isError=true` + 完整原因（如「文件不存在: …」） |
 | MCP 默认不限 token：一次 read 把 12.5 万字塞进 128k 上下文（占 98%） | MCP 默认 `max_tokens=30000`，`0` 表示不限；CLI 保持不限 | 单次调用体量可控 |
-| 长文档只能全文硬读；坏 cursor 甩 Python traceback | 新增 `outline`（只给标题+锚点）、目录合并读取、解析缓存；`decode_cursor` 抛 `XdocError`，CLI 统一捕获后打印「错误: …」退出码 2 | outline 后 64 页文档 125702 → 5251 字符（4.2%）；重复读 2.49s → 0.02s |
+| 长文档只能全文硬读；坏 cursor 甩 Python traceback | 新增 `outline`（只给标题+锚点）、目录合并读取、解析缓存；`decode_cursor` 抛 `DocechoError`，CLI 统一捕获后打印「错误: …」退出码 2 | outline 后 64 页文档 125702 → 5251 字符（4.2%）；重复读 2.49s → 0.02s |
 
 约束照旧：MCP 仍然只暴露 **一个工具 `read`**，新增能力全部做成 `read` 的参数（`outline`、`path` 支持目录）；
 CLI 与 MCP 共用 `api.read_document`，输出一致。
@@ -130,9 +130,9 @@ MCP SDK 的一个坑：工具异常到 `CallToolResult(is_error=True)` 的转换
 
 - `tools/` 下 6 个一次性探针（`grid_probe` / `grid_regions` / `grid_signal_probe` /
   `layout_probe` / `table_dump` / `tables_mode_probe`）：全仓只在各自 docstring 的「用法：」行出现，
-  零引用；它们的结论早已固化进 `src/xdoc/converters/pdf.py` 顶部注释。
+  零引用；它们的结论早已固化进 `src/docecho/converters/pdf.py` 顶部注释。
 - `tools/compare.py` → 拆成 **`tools/ruler.py`**（只留「尺子」：参考文本抽取 + `recall` / `token_recall`）。
-  它的 CLI 那半（`run_xdoc` / `run_anymd` / `main`，写 `compare/` 产物）与 `tools/acceptance.py`
+  它的 CLI 那半（`run_docecho` / `run_anymd` / `main`，写 `compare/` 产物）与 `tools/acceptance.py`
   里的同名函数完全重复，而 `compare/` 产物无人读取 → 连目录一起删。
 - 本地产物：`dist/`（过期 0.1.0 构建，pyproject 已是 0.1.1）、`compare/`、`__pycache__/`、`.pytest_cache/`。
 
@@ -140,11 +140,11 @@ MCP SDK 的一个坑：工具异常到 `CallToolResult(is_error=True)` 的转换
 
 | 位置 | 符号 | 原因 |
 |---|---|---|
-| `src/xdoc/detect.py` | `IMAGE_EXT` / `AUDIO_EXT` / `VIDEO_EXT`、`is_kind()` | 零引用 |
-| `src/xdoc/assets.py` | `AssetStore.save_file()` / `copy_dir()` | 零引用（连带 `import shutil`） |
-| `src/xdoc/cli.py` | `import json` + `plugin list --json` 分支 | parser 从未注册 `--json`，`main()` 还把它恒置 `False`，分支不可达 |
-| `src/xdoc/api.py` | `import subprocess`、`_ocr_pdf_pages()` 的 `assets` 形参 | 未使用 |
-| `src/xdoc/converters/` | `epub.py` 的 `import re`、`legacy.py` 的 `import os`、`docx.py` 重复的 `qn` 导入、`html.py` 的 `heading_re` | 未使用 |
+| `src/docecho/detect.py` | `IMAGE_EXT` / `AUDIO_EXT` / `VIDEO_EXT`、`is_kind()` | 零引用 |
+| `src/docecho/assets.py` | `AssetStore.save_file()` / `copy_dir()` | 零引用（连带 `import shutil`） |
+| `src/docecho/cli.py` | `import json` + `plugin list --json` 分支 | parser 从未注册 `--json`，`main()` 还把它恒置 `False`，分支不可达 |
+| `src/docecho/api.py` | `import subprocess`、`_ocr_pdf_pages()` 的 `assets` 形参 | 未使用 |
+| `src/docecho/converters/` | `epub.py` 的 `import re`、`legacy.py` 的 `import os`、`docx.py` 重复的 `qn` 导入、`html.py` 的 `heading_re` | 未使用 |
 | `tools/acceptance.py` | `WS` + 自己的 `norm()` | `norm` 零调用（对比用的是 `ruler.norm`） |
 
 ### 顺带修掉的真问题
@@ -171,19 +171,19 @@ MCP SDK 的一个坑：工具异常到 `CallToolResult(is_error=True)` 的转换
 
 | 问题（实测） | 修法 | 结果 |
 |---|---|---|
-| `xdoc --help` 在非中文 Windows 上直接崩：`UnicodeEncodeError: 'charmap' codec can't encode character '\u628a'` | `_setup_console()` 提到 `parse_args()` **之前**（`serve` 子命令除外，它走 stdio 不碰标准流） | exit 0，不再崩 |
-| `--pages 999` 越界：exit 0、输出 front-matter 后什么都没有 | 页码解析统一走 `parse_page_spec()`，越界/格式错/顺序反了都抛 `XdocError` | exit 2 + 「指定的范围 '999' 超出文档范围（文档共 64 节，可用 1-64）」 |
-| `xdoc plugin add 不存在的插件`：英文 argparse 报错 + 中文乱码 | 去掉 `choices=sorted(PLUGINS)`，让 `plugins.py` 里写好的中文提示可达 | exit 2 + 「未知插件: nosuch（可用: ocr, asr, asr-zh, media）」 |
+| `docecho --help` 在非中文 Windows 上直接崩：`UnicodeEncodeError: 'charmap' codec can't encode character '\u628a'` | `_setup_console()` 提到 `parse_args()` **之前**（`serve` 子命令除外，它走 stdio 不碰标准流） | exit 0，不再崩 |
+| `--pages 999` 越界：exit 0、输出 front-matter 后什么都没有 | 页码解析统一走 `parse_page_spec()`，越界/格式错/顺序反了都抛 `DocechoError` | exit 2 + 「指定的范围 '999' 超出文档范围（文档共 64 节，可用 1-64）」 |
+| `docecho plugin add 不存在的插件`：英文 argparse 报错 + 中文乱码 | 去掉 `choices=sorted(PLUGINS)`，让 `plugins.py` 里写好的中文提示可达 | exit 2 + 「未知插件: nosuch（可用: ocr, asr, asr-zh, media）」 |
 
 ### 检索（grep）
 
-- `src/xdoc/search.py`：`find_matches()` 定位、`apply_search()` 把命中处拼成一份新文档。
+- `src/docecho/search.py`：`find_matches()` 定位、`apply_search()` 把命中处拼成一份新文档。
   命中以节为单位聚合，锚点不变（`<!-- page 24 -->`），块上带 `meta.line`（该节第几行）与
   `meta.match`（命中原文）；front-matter 里的 `search:` 给出**命中总数**与本次返回条数。
 - 行号语义：**块文本按顺序拼接、块间不补空行**，所以 Markdown 里就是第 N 个非空行
   （转换器本身就是一行一个块）。补空行反而会和真实文件行号错位。
 - MCP 侧仍是**一个工具 `read`**，检索做成它的 4 个参数：`grep` / `grep_regex` / `grep_context` / `grep_limit`；
-  CLI 侧新增 `xdoc grep` 子命令。两者共享 `api.read_document`，输出契约一致。
+  CLI 侧新增 `docecho grep` 子命令。两者共享 `api.read_document`，输出契约一致。
 - `outline` 与 `search` 互斥：一个是看结构，一个是找内容，同时用会明确报错。
 - 目录检索在**合并之后**做（否则每个文件先检索会把 meta 冲掉）；页码筛选仍按文件分别生效。
 
@@ -193,8 +193,8 @@ MCP SDK 的一个坑：工具异常到 `CallToolResult(is_error=True)` 的转换
 - 插件体积改成**实测值**（ocr ≈280MB / asr ≈730MB / asr-zh ≈3.2GB / media ≈210MB），
   `plugin list` 与 `doctor` 额外显示**磁盘实际占用**。
 - ffmpeg 插件装完只留 `ffmpeg.exe` + `ffprobe.exe`，删掉解压出来的整棵冗余树（省约 330MB）。
-- `xdoc doctor` 从「体检报告」改成「修复指南」：缺什么给什么命令（含 `xdoc plugin add media`、
-  `uv tool install --force xdoc-tools`），并检查 `xdoc` 命令本身在不在 PATH。
+- `docecho doctor` 从「体检报告」改成「修复指南」：缺什么给什么命令（含 `docecho plugin add media`、
+  `uv tool install --force docecho`），并检查 `docecho` 命令本身在不在 PATH。
 
 ### 文档纠错（输出契约漂移）
 
@@ -205,29 +205,29 @@ MCP SDK 的一个坑：工具异常到 `CallToolResult(is_error=True)` 的转换
 
 ### 还没做
 
-- `xdoc setup`（一键装依赖 + 配好 MCP）、`xdoc demo`（自带样例，不依赖 samples/）。
+- `docecho setup`（一键装依赖 + 配好 MCP）、`docecho demo`（自带样例，不依赖 samples/）。
 - `ReadOptions.asr_language` 有类型了但还没暴露到 CLI/MCP（属加法，单独一轮）。
 
 ## 10. 首次上手轮（2026-11-28，第 2 轮 grilling 的 A：让新用户不用问人就能跑起来）
 
 ### 问题
 
-新用户拿到 xdoc 之后的第一分钟：不知道装完该敲什么、没有样本可读、不知道 MCP 怎么配。
-之前的入口只有 `xdoc read`（要自己准备文件）和 `xdoc doctor`（只看不说怎么接）。
+新用户拿到 docecho 之后的第一分钟：不知道装完该敲什么、没有样本可读、不知道 MCP 怎么配。
+之前的入口只有 `docecho read`（要自己准备文件）和 `docecho doctor`（只看不说怎么接）。
 
 ### 做法
 
 | 新的 | 做什么 | 边界 |
 | --- | --- | --- |
-| `xdoc demo` | 用随包附带的示例（`src/xdoc/examples/demo.md` + `demo.pdf`）跑一遍：全文、结构视图（`--outline`）、检索三种看法；示例复制到临时目录，可直接改 | 只写临时目录，不碰用户文件 |
-| `xdoc setup` | 体检 + 打印接给 Agent 的方法：Claude Code 一行命令、Claude Desktop 的配置路径与 JSON 片段、下一步建议 | **只打印**：MCP 配置要写进 Claude 自己的配置文件，那一步交给用户 |
+| `docecho demo` | 用随包附带的示例（`src/docecho/examples/demo.md` + `demo.pdf`）跑一遍：全文、结构视图（`--outline`）、检索三种看法；示例复制到临时目录，可直接改 | 只写临时目录，不碰用户文件 |
+| `docecho setup` | 体检 + 打印接给 Agent 的方法：Claude Code 一行命令、Claude Desktop 的配置路径与 JSON 片段、下一步建议 | **只打印**：MCP 配置要写进 Claude 自己的配置文件，那一步交给用户 |
 | `--asr-language` | 语音转写语言（`zh` / `en`）暴露到 CLI 与 MCP | 之前它只存在于 `ReadOptions`，两边都传不到 → 转写永远只能自动猜 |
 
 ### 踩到的坑
 
 - 示例目录**不能叫 `samples/`**：`.gitignore` 里的 `samples/` 会匹配任意层级同名目录，示例会被 git 忽略掉。
-  所以叫 `examples/`，并放进包内（`src/xdoc/examples/`），用 `importlib.resources` 定位。
-- `xdoc setup` 只打印这件事要**在选项里写清楚**，否则用户会以为它没生效（它真的什么都没改）。
+  所以叫 `examples/`，并放进包内（`src/docecho/examples/`），用 `importlib.resources` 定位。
+- `docecho setup` 只打印这件事要**在选项里写清楚**，否则用户会以为它没生效（它真的什么都没改）。
 
 ### 还没做
 
@@ -239,7 +239,7 @@ MCP SDK 的一个坑：工具异常到 `CallToolResult(is_error=True)` 的转换
 
 缓存键里放的是「**全部**已装插件」。于是：
 
-- 装一个 ffmpeg（`xdoc plugin add media`）→ 所有 PDF、Word、Excel 的缓存条目全部失效；
+- 装一个 ffmpeg（`docecho plugin add media`）→ 所有 PDF、Word、Excel 的缓存条目全部失效；
 - 你读过的每一份文件都得**重新解析一遍**（64 页的中文 PDF 要 16 秒）。
 
 插件明明只跟某几类文件有关，却让全世界的缓存陪葬。

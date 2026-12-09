@@ -8,8 +8,8 @@ from __future__ import annotations
 import tomllib
 from pathlib import Path
 
-from xdoc import __version__
-from xdoc.plugins import PLUGINS
+from docecho import __version__
+from docecho.plugins import PLUGINS
 
 ROOT = Path(__file__).resolve().parent.parent
 README = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -23,7 +23,7 @@ def test_readme_install_command_uses_the_real_package_name():
 
 
 def test_readme_has_no_wrong_install_paths():
-    for wrong in ("pipx install xdoc", "pip install xdoc", "conda install xdoc"):
+    for wrong in ("pipx install docecho", "pip install docecho", "conda install docecho"):
         assert wrong not in README, f"README 出现未经支持的安装方式: {wrong}"
 
 
@@ -38,7 +38,7 @@ def test_readme_version_matches_package():
 
 
 def test_readme_shows_doctor_selfcheck():
-    assert "xdoc doctor" in README
+    assert "docecho doctor" in README
 
 
 def test_project_metadata_is_publishable():
@@ -55,6 +55,6 @@ def test_project_metadata_is_publishable():
 def test_wheel_includes_worker_code():
     """worker 是插件运行的关键路径，不能被构建配置漏掉。"""
     targets = META["tool"]["hatch"]["build"]["targets"]
-    assert targets["wheel"]["packages"] == ["src/xdoc"]
+    assert targets["wheel"]["packages"] == ["src/docecho"]
     for worker in ("ocr_worker.py", "asr_worker.py"):
-        assert (ROOT / "src" / "xdoc" / "workers" / worker).exists()
+        assert (ROOT / "src" / "docecho" / "workers" / worker).exists()
