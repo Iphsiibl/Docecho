@@ -1,15 +1,15 @@
 {
-  "source": "xdoc-tools",
+  "source": "docecho",
   "checks": [
     {
       "name": "干净环境安装成功",
       "ok": true,
-      "detail": "C:\\Users\\雨果\\AppData\\Local\\Temp\\xdoc-release-kxxfmh57\\bin\\xdoc.exe"
+      "detail": "C:\\Users\\雨果\\AppData\\Local\\Temp\\docecho-release-s9vgfh8m\\bin\\docecho.exe"
     },
     {
       "name": "安装后 --version 可用",
       "ok": true,
-      "detail": "xdoc 0.2.0"
+      "detail": "docecho 0.3.0"
     },
     {
       "name": "doctor 绿（核心依赖齐全）",
@@ -29,7 +29,7 @@
     {
       "name": "README 安装命令与包名一致",
       "ok": true,
-      "detail": "含 'uv tool install xdoc-tools'=True"
+      "detail": "含 'uv tool install docecho'=True；其它命令: ['uvx docecho']"
     }
   ],
   "failed": []

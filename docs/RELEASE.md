@@ -1,4 +1,4 @@
-# xdoc 发布记录（0.1.0 / 0.1.1 / 0.2.0）
+# docecho 发布记录（0.1.0–0.2.0 为 xdoc 时代，0.3.0 起为 docecho）
 
 日期：2026-11-28（发布日）
 包名：`xdoc-tools`（PyPI，MIT）—— 命令仍是 `xdoc`
@@ -14,14 +14,16 @@
 
 ---
 
-## 0.3.0（待发）—— 更名 docecho 首发
+## 0.3.0（已发布 2026-12-10）—— 更名 docecho 首发
 
 | 项 | 值 |
 | --- | --- |
-| 版本 | 0.3.0（版本号已改：pyproject.toml + `src/docecho/__init__.py`，`uv lock` 已同步） |
-| 变化 | PyPI 包名 / CLI 命令 / Python 导入包名统一为 `docecho`（详见顶部更名记录）；功能与 0.2.0 相同 |
-| 触发方式 | PyPI 上为 `docecho` 配好 Pending Publisher 后：`git tag v0.3.0 && git push origin v0.3.0` → `publish.yml` 自动发布 |
-| 本机复验 | `uv run --extra dev pytest` 103 通过 22 跳过（总数与改名前一致）；`docecho --version`、`doctor` 全绿 |
+| 包名 | `docecho`（PyPI 上显示为 docecho） |
+| 版本 | 0.3.0 |
+| 项目页 | <https://pypi.org/project/docecho/> |
+| 安装 | `uv tool install docecho` |
+| 发布方式 | **CI 自动发布（Trusted Publisher / OIDC）**。首发踩坑：pending publisher 误挂在旧项目 `xdoc-tools` 名下——换 token 成功但上传报 `400 Non-user identities cannot create new projects`；改挂到账号级 Pending a new project（项目名 `docecho`）后 `gh run rerun` 一次通过 |
+| 发布后复验 | `tools/release_check.py --from-index` → 干净环境从 PyPI 安装、`--version`、`doctor` 绿、真读 docx（marker 命中）、`plugin list`、README 命令一致，**全 PASS**（证据见 `docs/release_evidence.json`） |
 
 ---
 
