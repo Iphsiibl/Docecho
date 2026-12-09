@@ -1,5 +1,10 @@
 # docecho
 
+[![PyPI](https://img.shields.io/pypi/v/docecho)](https://pypi.org/project/docecho/)
+[![Python](https://img.shields.io/badge/python-%E2%89%A53.11-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Publish](https://github.com/Iphsiibl/Docecho/actions/workflows/publish.yml/badge.svg)](https://github.com/Iphsiibl/Docecho/actions/workflows/publish.yml)
+
 把 **PDF / 图片 / 音频 / 视频 / Office / 富文本** 忠实转换成文本，让 Agent 直接读取并提取信息。
 
 - **一个入口**：MCP 工具 `read`（stdio）；同时提供同源 CLI `docecho read`，两者结果一致。
@@ -21,7 +26,11 @@ docecho setup                 # 体检 + 打印接给 Agent 的方法（只读�
 
 ## 架构
 
-一份内核，两个入口，一个出口 → [架构图（HTML，浏览器直接打开）](docs/diagrams/docecho-architecture.html)
+一份内核，两个入口，一个出口：
+
+![docecho 架构：一份内核，两个入口，一个出口](docs/diagrams/docecho-architecture.png)
+
+交互版（可缩放、可复制文字）→ [架构图 HTML（浏览器直接打开）](docs/diagrams/docecho-architecture.html)
 
 - **入口**：MCP 工具 `read` 与同源 CLI `docecho read` 都走 `api.read_document`。
 - **内核**：`detect` 判类型 → `converters/*` 忠实解析 → 中间表示 `Document / Section / Block`。
